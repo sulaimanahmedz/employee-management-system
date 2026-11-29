@@ -8,7 +8,7 @@ test.describe('Administrative account provisioning', () => {
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Create account'})).toBeVisible();
     const login=`provision-${info.project.name}`;
-    await page.getByLabel('Account login').fill(login);
+    await page.getByLabel('Account login', { exact: true }).fill(login);
     await page.getByLabel('Initial password').fill('short');
     await page.getByRole('button',{name:'Create account',exact:true}).click();
     await expect(page.getByRole('alert')).toBeVisible();
@@ -17,7 +17,7 @@ test.describe('Administrative account provisioning', () => {
     await page.getByRole('button',{name:'Create account',exact:true}).click();
     await expect(page.getByRole('status')).toHaveText(`Created ${login} with role EMPLOYEE.`);
     await expect(page.getByLabel('Initial password')).toHaveValue('');
-    await page.getByLabel('Account login').fill(login);
+    await page.getByLabel('Account login', { exact: true }).fill(login);
     await page.getByLabel('Initial password').fill(process.env.EMS_E2E_PASSWORD!);
     await page.getByRole('button',{name:'Create account',exact:true}).click();
     await expect(page.getByRole('alert')).toHaveText('Account login is unavailable');
@@ -47,7 +47,7 @@ test.describe('Administrative account provisioning', () => {
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
       const login = `role-${role.toLowerCase()}-${info.project.name}`;
-      await page.getByLabel('Account login').fill(login);
+      await page.getByLabel('Account login', { exact: true }).fill(login);
       await page.getByLabel('Initial password').fill(process.env.EMS_E2E_PASSWORD!);
       await page.getByLabel('Account role').selectOption(role);
       await page.getByRole('button', { name: 'Create account', exact: true }).click();
