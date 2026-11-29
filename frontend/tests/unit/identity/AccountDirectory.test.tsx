@@ -86,3 +86,19 @@ it('combines status with role, resets paging and clears status independently',as
   await user.selectOptions(screen.getByLabelText('Filter accounts by status'),'');
   expect(vi.mocked(api).mock.calls.at(-1)![0]).toBe('/api/v1/admin/accounts?page=0&role=HR');
 });
+
+it('applies encoded login search explicitly, preserves it across pages and clears only search',async()=>{
+ vi.mocked(api).mockResolvedValue(first);render(<AccountDirectory/>);const user=userEvent.setup();
+ await user.selectOptions(screen.getByLabelText('Filter accounts by role'),'HR');await screen.findByText('synthetic-first');
+ await user.selectOptions(screen.getByLabelText('Filter accounts by status'),'false');await screen.findByText('synthetic-first');
+ const count=vi.mocked(api).mock.calls.length;
+ await user.type(screen.getByLabelText('Search account logins'),' Team_%& ');expect(api).toHaveBeenCalledTimes(count);
+ await user.click(screen.getByRole('button',{name:'Search accounts'}));await screen.findByText('Applied account search: Team_%&');
+ expect(vi.mocked(api).mock.calls.at(-1)![0]).toBe('/api/v1/admin/accounts?page=0&role=HR&enabled=false&q=Team_%25%26');
+ vi.mocked(api).mockResolvedValue({...first,page:1});await user.click(screen.getByRole('button',{name:'Next accounts'}));await screen.findByText('11 accounts · Page 2 of 2');
+ expect(vi.mocked(api).mock.calls.at(-1)![0]).toBe('/api/v1/admin/accounts?page=1&role=HR&enabled=false&q=Team_%25%26');
+ vi.mocked(api).mockResolvedValue(first);await user.click(screen.getByRole('button',{name:'Clear account search'}));await screen.findByText('11 accounts · Page 1 of 2');
+ expect(vi.mocked(api).mock.calls.at(-1)![0]).toBe('/api/v1/admin/accounts?page=0&role=HR&enabled=false');
+ expect((screen.getByLabelText('Search account logins') as HTMLInputElement).value).toBe('');
+ await user.type(screen.getByLabelText('Search account logins'),'x'.repeat(65));expect((screen.getByLabelText('Search account logins') as HTMLInputElement).value).toHaveLength(64);
+});

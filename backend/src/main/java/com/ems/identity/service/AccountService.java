@@ -46,12 +46,14 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
-    public AccountPage list(int page, AccountRole role, Boolean enabled) {
+    public AccountPage list(int page, AccountRole role, Boolean enabled, String query) {
         if (page < 0 || page > Integer.MAX_VALUE / 10) {
             throw new IllegalArgumentException("Account page must be nonnegative and its offset fit a signed integer");
         }
+        String search = normalize(query);
+        if (search.length() > 64) throw new IllegalArgumentException("Account search must be at most 64 characters");
         var pageable = PageRequest.of(page, 10, Sort.by("id").ascending());
-        var result = enabled == null
+        var result = !search.isEmpty() ? accounts.searchDirectory(search, role, enabled, pageable) : enabled == null
             ? (role == null ? accounts.findAll(pageable) : accounts.findByRole(role, pageable))
             : (role == null ? accounts.findByEnabled(enabled, pageable) : accounts.findByRoleAndEnabled(role, enabled, pageable));
         return new AccountPage(result.map(account -> new AccountDirectoryEntry(account.getId(), account.getLogin(), account.getRole(), account.isEnabled())).getContent(), page,

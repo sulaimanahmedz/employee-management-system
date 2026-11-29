@@ -4,6 +4,8 @@ import { api } from '../../lib/api';
 type AccountPage = { items: { id: number; login: string; role: string; enabled: boolean }[]; page: number; totalPages: number; totalElements: number };
 
 export default function AccountDirectory() {
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
   const [enabled, setEnabled] = useState('');
   const [role, setRole] = useState('');
   const [request, setRequest] = useState<{ page: number } | null>(null);
@@ -15,12 +17,12 @@ export default function AccountDirectory() {
     let current = true;
     const controller = new AbortController();
     setLoading(true); setError(''); setData(null);
-    void api<AccountPage>(`/api/v1/admin/accounts?page=${request.page}${role ? `&role=${role}` : ''}${enabled ? `&enabled=${enabled}` : ''}`, { signal: controller.signal })
+    void api<AccountPage>(`/api/v1/admin/accounts?page=${request.page}${role ? `&role=${role}` : ''}${enabled ? `&enabled=${enabled}` : ''}${query ? `&q=${encodeURIComponent(query)}` : ''}`, { signal: controller.signal })
       .then(result => { if (current) setData(result); })
       .catch(() => { if (current) setError('Unable to load accounts. Please retry.'); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; controller.abort(); };
-  }, [request, role, enabled]);
+  }, [request, role, enabled, query]);
   return <section aria-label="Account directory">
     <h2>Account directory</h2>
     <p>Review account logins and assigned roles. Status reflects the last refresh, not an active session. Passwords are never displayed.</p>
@@ -37,6 +39,12 @@ export default function AccountDirectory() {
         <option value="false">Deactivated</option>
       </select>
     </label>
+    <form onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setRequest({ page: 0 }); }}>
+      <label>Search account logins<input maxLength={64} value={search} disabled={loading} onChange={event => setSearch(event.target.value)} /></label>
+      <button disabled={loading}>Search accounts</button>
+      <button type="button" disabled={loading} onClick={() => { setSearch(''); setQuery(''); setRequest({ page: 0 }); }}>Clear account search</button>
+    </form>
+    <p>Applied account search: {query || 'All logins'}</p>
     <button type="button" disabled={loading} onClick={() => setRequest({ page: 0 })}>View accounts</button>
     {loading && <p role="status">Loading accounts…</p>}
     {error && <p role="alert">{error}</p>}

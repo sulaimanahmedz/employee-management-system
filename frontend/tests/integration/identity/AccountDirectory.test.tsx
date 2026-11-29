@@ -79,3 +79,19 @@ it('keeps combined status and role filters through failure and recovery',async()
   expect(queries.slice(-3)).toEqual(Array(3).fill('/api/v1/admin/accounts?page=0&role=HR&enabled=false'));
   expect((screen.getByLabelText('Filter accounts by status') as HTMLSelectElement).value).toBe('false');
 });
+
+it('keeps applied search independent of drafts during failed refresh and recovery',async()=>{
+ let failed=false;const queries:string[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>{
+  if(url.endsWith('/csrf'))return Response.json({headerName:'X-CSRF-TOKEN',token:'synthetic-csrf'});
+  if(url.endsWith('/session'))return Response.json({login:'synthetic-admin',authorities:['ROLE_ADMIN']});
+  queries.push(url);return failed?new Response(null,{status:503}):Response.json({items:[{id:9,login:'team_user',role:'HR',enabled:true}],page:0,totalPages:1,totalElements:1});
+ }));
+ render(<AuthShell/>);const user=userEvent.setup();await user.type(await screen.findByLabelText('Search account logins'),'team_');
+ await user.click(screen.getByRole('button',{name:'Search accounts'}));await screen.findByText('team_user');
+ await user.clear(screen.getByLabelText('Search account logins'));await user.type(screen.getByLabelText('Search account logins'),'other');
+ failed=true;await user.click(screen.getByRole('button',{name:'View accounts'}));await screen.findByRole('alert');expect(screen.queryByText('team_user')).toBeNull();
+ failed=false;await user.click(screen.getByRole('button',{name:'View accounts'}));await screen.findByText('team_user');
+ expect(queries).toEqual(Array(3).fill('/api/v1/admin/accounts?page=0&q=team_'));
+ expect(screen.getByText('Applied account search: team_')).toBeTruthy();
+});
