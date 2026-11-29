@@ -402,3 +402,9 @@ ADMIN can enter a **Subject account ID** and choose **Apply subject filter** to 
 ADMIN can enter an **Actor account ID**, then **Apply actor filter**, to review who performed recorded actions. The actor filter combines with subject and action before pagination. Editing the draft alone does not affect results; paging, refresh and retry retain the applied ID. **Clear actor filter** clears only actor and returns to page one.
 
 The audit endpoint accepts optional positive signed-64-bit `actorId`. Invalid/overflow IDs return 400; unknown IDs return an empty list. Events with no attributed actor are excluded when filtering by actor. Actor and subject are different concepts; no missing attribution is inferred. Existing ADMIN-only permissions and live-page limitations remain unchanged.
+
+
+## Search account logins
+ADMIN can enter up to 64 characters in Search account logins and choose Search accounts. Matching is trimmed, case-insensitive literal substring search; percent and underscore are ordinary characters. Search combines with role/status before pagination. Clear account search resets only search. Draft edits do not change applied results; paging/refresh retain the applied query, shown separately.
+
+GET /api/v1/admin/accounts accepts optional q. Blank means all logins; a normalized query longer than 64 characters returns 400. Counts include only matching accounts. Existing ADMIN-only authorization and credential-free projections remain unchanged. This is live directory review, not a session inventory.

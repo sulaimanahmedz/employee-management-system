@@ -66,15 +66,15 @@ class AccountServiceTest {
         var page = org.springframework.data.domain.PageRequest.of(1, 10, org.springframework.data.domain.Sort.by("id").ascending());
         when(accounts.findAll(page)).thenReturn(new org.springframework.data.domain.PageImpl<>(
             java.util.List.of(new Account("synthetic-list", "secret-hash", AccountRole.HR)), page, 11));
-        var result = service.list(1, null, null);
+        var result = service.list(1, null, null, null);
         assertEquals(1, result.page());
         assertEquals(2, result.totalPages());
         assertEquals(11, result.totalElements());
         assertEquals("synthetic-list", result.items().get(0).login());
         assertEquals(AccountRole.HR, result.items().get(0).role());
         assertFalse(result.toString().contains("secret-hash"));
-        assertThrows(IllegalArgumentException.class, () -> service.list(-1, null, null));
-        assertThrows(IllegalArgumentException.class, () -> service.list(Integer.MAX_VALUE / 10 + 1, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.list(-1, null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.list(Integer.MAX_VALUE / 10 + 1, null, null, null));
         verify(accounts).findAll(page);
         verifyNoMoreInteractions(accounts);
     }
@@ -88,12 +88,12 @@ class AccountServiceTest {
         verifyNoInteractions(passwords);
     }
     @Test void filteredDirectoryUsesBoundedOrderAndPropagatesStorageFailure() {
-        assertThrows(IllegalArgumentException.class, () -> service.list(-1, AccountRole.HR, null));
+        assertThrows(IllegalArgumentException.class, () -> service.list(-1, AccountRole.HR, null, null));
         verifyNoInteractions(accounts);
         var pageable = org.springframework.data.domain.PageRequest.of(2, 10, org.springframework.data.domain.Sort.by("id").ascending());
         var failure = new IllegalStateException("storage unavailable");
         when(accounts.findByRole(AccountRole.HR, pageable)).thenThrow(failure);
-        assertSame(failure, assertThrows(IllegalStateException.class, () -> service.list(2, AccountRole.HR, null)));
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> service.list(2, AccountRole.HR, null, null)));
         verify(accounts).findByRole(AccountRole.HR, pageable);
         verifyNoMoreInteractions(accounts);
     }
@@ -105,7 +105,7 @@ class AccountServiceTest {
         disabled.issueReset("private-reset-digest", java.time.Instant.now());
         when(accounts.findAll(any(org.springframework.data.domain.Pageable.class))).thenReturn(
             new org.springframework.data.domain.PageImpl<>(java.util.List.of(active, disabled)));
-        var result = service.list(0, null, null);
+        var result = service.list(0, null, null, null);
         assertTrue(result.items().get(0).enabled());
         assertFalse(result.items().get(1).enabled());
         assertEquals("disabled-user", result.items().get(1).login());
@@ -121,15 +121,31 @@ class AccountServiceTest {
             var page = new org.springframework.data.domain.PageImpl<>(java.util.List.of(account), pageable, 11);
             when(accounts.findByEnabled(enabled, pageable)).thenReturn(page);
             when(accounts.findByRoleAndEnabled(AccountRole.HR, enabled, pageable)).thenReturn(page);
-            assertEquals(enabled, service.list(1, null, enabled).items().get(0).enabled());
-            var result = service.list(1, AccountRole.HR, enabled);
+            assertEquals(enabled, service.list(1, null, enabled, null).items().get(0).enabled());
+            var result = service.list(1, AccountRole.HR, enabled, null);
             assertEquals(11, result.totalElements());
             assertEquals(enabled, result.items().get(0).enabled());
             verify(accounts).findByEnabled(enabled, pageable);
             verify(accounts).findByRoleAndEnabled(AccountRole.HR, enabled, pageable);
         }
-        assertThrows(IllegalArgumentException.class, () -> service.list(-1, AccountRole.HR, false));
+        assertThrows(IllegalArgumentException.class, () -> service.list(-1, AccountRole.HR, false, null));
         verifyNoMoreInteractions(accounts);
+    }
+
+
+    @Test void searchNormalizesBoundsAndUsesLiteralRepositoryQuery() {
+        assertThrows(IllegalArgumentException.class, () -> service.list(0, null, null, "x".repeat(65)));
+        verifyNoInteractions(accounts);
+        var pageable = org.springframework.data.domain.PageRequest.of(1, 10, org.springframework.data.domain.Sort.by("id").ascending());
+        when(accounts.searchDirectory("team_", AccountRole.HR, false, pageable)).thenReturn(new org.springframework.data.domain.PageImpl<>(java.util.List.of(), pageable, 0));
+        assertTrue(service.list(1, AccountRole.HR, false, " TEAM_ ").items().isEmpty());
+        verify(accounts).searchDirectory("team_", AccountRole.HR, false, pageable);
+        var first = org.springframework.data.domain.PageRequest.of(0, 10, org.springframework.data.domain.Sort.by("id").ascending());
+        when(accounts.findAll(first)).thenReturn(org.springframework.data.domain.Page.empty(first));
+        assertEquals(0, service.list(0, null, null, "   ").totalElements());
+        var failure = new IllegalStateException("storage unavailable");
+        when(accounts.searchDirectory("x".repeat(64), null, null, first)).thenThrow(failure);
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> service.list(0, null, null, "x".repeat(64))));
     }
 
 }

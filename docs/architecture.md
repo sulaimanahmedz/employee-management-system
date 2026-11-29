@@ -146,3 +146,7 @@ AccountLifecycleController binds an optional Long subjectId. AuditTrailService v
 
 ## Security event actor review
 AccountLifecycleController binds optional actorId and delegates validation to AuditTrailService. For actor-filtered reads, a parameterized repository query combines optional action/subject before bounded ID-descending pagination; unfiltered routes retain their queries. Read-only transactions, audit recording, locking and authorization are unchanged. React stores draft/applied actor IDs as strings, avoiding request-value rounding. No schema, entity-layer or dependency changes.
+
+
+## Account login search
+AccountController binds optional q and delegates normalization/length validation to AccountService. A parameterized JPQL locate query combines nonblank login search with optional role/status before ID-ascending pagination. Blank queries retain existing repository paths. Transactions, locking and entity boundaries remain unchanged. AccountDirectory separates draft/applied search and URL-encodes it through the shared client.

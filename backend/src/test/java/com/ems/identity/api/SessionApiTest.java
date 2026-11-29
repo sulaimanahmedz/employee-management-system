@@ -227,4 +227,20 @@ class SessionApiTest {
         }
     }
 
+
+    @Test void accountSearchIsAdminOnlyAndValidatesLengthWithoutExposingSecrets() throws Exception {
+        mvc.perform(get("/api/v1/admin/accounts").param("q","test")).andExpect(status().isUnauthorized());
+        for (AccountRole role : AccountRole.values()) {
+            var session=login("test-"+role.name().toLowerCase());
+            var request=get("/api/v1/admin/accounts").param("q"," TEST-HR ").session(session);
+            if(role==AccountRole.ADMIN) {
+                mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.items[0].login").value("test-hr")).andExpect(jsonPath("$.items[0].passwordHash").doesNotExist());
+                mvc.perform(get("/api/v1/admin/accounts").param("q","x".repeat(65)).session(session)).andExpect(status().isBadRequest());
+                mvc.perform(get("/api/v1/admin/accounts").param("q","x".repeat(64)).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+                mvc.perform(get("/api/v1/admin/accounts").param("q","test").param("role","HR").param("enabled","false").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+            } else mvc.perform(request).andExpect(status().isForbidden());
+        }
+    }
+
 }

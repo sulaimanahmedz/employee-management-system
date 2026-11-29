@@ -424,3 +424,7 @@ Adds ADMIN-only review by affected account ID, independently or combined with ac
 
 ## November 28 — Security event actor investigation
 Adds ADMIN-only review by acting account, combined with subject and action, before pagination. Explicit draft/apply/clear controls retain applied filters through paging and failure recovery. Unit/API/persistence/frontend integration and real-backend E2E cover actor/subject distinction, null attribution, filter combinations, validation, permissions and responsive interaction. Validation and merge evidence belong in the feature PR. This does not supply missing actor attribution or complete immutable audit/operational readiness.
+
+
+## November 29 — Account login search
+Adds ADMIN-only literal login search combined with role/status before pagination, with explicit apply/clear, matching counts and failure recovery. Unit/API/persistence/frontend integration and real-backend browser suites cover normalization, length limits, literal wildcard characters, filtered pages, permissions and responsive interaction. Exact validation and merge evidence are recorded in its feature PR. MFA/SSO and production operational readiness remain separate work.
