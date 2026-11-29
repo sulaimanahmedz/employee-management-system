@@ -23,6 +23,7 @@ it('removes loaded employee content on a cross-tab notification without requesti
   });
   vi.stubGlobal('fetch',fetcher); render(<AuthShell />);
   await screen.findByRole('heading',{name:'Your people, connected.'});
+  await screen.findByRole('heading',{name:'Your directory starts here'});
   const before = fetcher.mock.calls.length;
   act(() => window.dispatchEvent(new StorageEvent('storage',{key:'ems-sign-out',newValue:'opaque-marker'})));
   await screen.findByRole('heading',{name:'Sign in'});
