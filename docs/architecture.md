@@ -150,3 +150,7 @@ AccountLifecycleController binds optional actorId and delegates validation to Au
 
 ## Account login search
 AccountController binds optional q and delegates normalization/length validation to AccountService. A parameterized JPQL locate query combines nonblank login search with optional role/status before ID-ascending pagination. Blank queries retain existing repository paths. Transactions, locking and entity boundaries remain unchanged. AccountDirectory separates draft/applied search and URL-encodes it through the shared client.
+
+
+## Atomic administrator provisioning audit
+AccountController extracts the trusted SessionPrincipal account ID and delegates creation to AccountProvisioningService. This focused identity service coordinates AccountService and AuditTrailService inside one transaction; their REQUIRED transactions join it. A failed event write rolls back the flushed account. Entities accept domain values only. Bootstrap continues using AccountService directly and is explicitly outside the administrator-creation event scope. The existing read-only review adds ACCOUNT_CREATED to its action selector.

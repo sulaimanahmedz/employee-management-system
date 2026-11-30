@@ -428,3 +428,7 @@ Adds ADMIN-only review by acting account, combined with subject and action, befo
 
 ## November 29 — Account login search
 Adds ADMIN-only literal login search combined with role/status before pagination, with explicit apply/clear, matching counts and failure recovery. Unit/API/persistence/frontend integration and real-backend browser suites cover normalization, length limits, literal wildcard characters, filtered pages, permissions and responsive interaction. Exact validation and merge evidence are recorded in its feature PR. MFA/SSO and production operational readiness remain separate work.
+
+
+## November 30 — Administrator account creation audit
+Adds atomic, actor-attributed ACCOUNT_CREATED records for successful administrator provisioning and exposes the category in security-event review. Unit/API/persistence/frontend integration and real-backend E2E cover trusted attribution, duplicate and access/CSRF rejection, audit-failure rollback, review recovery and responsive widths. No history is backfilled; bootstrap attribution, immutable retention, MFA/SSO and production operational readiness remain separate work. Exact validation and merge evidence belong in the feature PR.

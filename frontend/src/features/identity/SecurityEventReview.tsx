@@ -29,7 +29,7 @@ export default function SecurityEventReview() {
     <p>Newest first, up to 20 events per page. New activity can shift pages; refresh to see the latest events.</p>
     <label>Security event action<select disabled={loading} value={action} onChange={event => { setAction(event.target.value); setRequest({ page: 0 }); }}>
       <option value="">All actions</option>
-      {['PASSWORD_CHANGED','ACCOUNT_ACCESS_CHANGED','RESET_ISSUED','PASSWORD_RESET','LINK_CHANGED','TEAM_CHANGED','CREDENTIALS_ACCEPTED','CREDENTIALS_REJECTED','VERIFICATION_UNAVAILABLE','SESSION_ESTABLISHED','LOGOUT_PROCESSED','AUTHENTICATION_REQUIRED','ACCESS_DENIED'].map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}
+      {['ACCOUNT_CREATED','PASSWORD_CHANGED','ACCOUNT_ACCESS_CHANGED','RESET_ISSUED','PASSWORD_RESET','LINK_CHANGED','TEAM_CHANGED','CREDENTIALS_ACCEPTED','CREDENTIALS_REJECTED','VERIFICATION_UNAVAILABLE','SESSION_ESTABLISHED','LOGOUT_PROCESSED','AUTHENTICATION_REQUIRED','ACCESS_DENIED'].map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}
     </select></label>
     <form onSubmit={event => { event.preventDefault(); setSubjectId(subject); setRequest({ page: 0 }); }}>
       <label>Subject account ID<input inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19} value={subject} disabled={loading} onChange={event => setSubject(event.target.value)} /></label>

@@ -74,3 +74,11 @@ it('applies actor explicitly, resets paging and clears only actor',async()=>{
  await user.click(screen.getByRole('button',{name:'Clear actor filter'}));await screen.findByText('Security events · Page 1');expect(vi.mocked(api).mock.lastCall![0]).toBe('/api/v1/admin/audit?page=0&action=PASSWORD_RESET&subjectId=9');
  expect((screen.getByLabelText('Actor account ID') as HTMLInputElement).value).toBe('');expect(screen.getByText(/Actor filter: All actors/)).toBeTruthy();
 });
+
+it('offers account creation review with actor and subject attribution',async()=>{
+ vi.mocked(api).mockResolvedValue([{id:81,occurredAt:'2026-11-30T00:00:00Z',action:'ACCOUNT_CREATED',actorId:7,subjectId:9}]);
+ render(<SecurityEventReview/>);const user=userEvent.setup();
+ await user.selectOptions(screen.getByLabelText('Security event action'),'ACCOUNT_CREATED');
+ await screen.findByText(/Event 81:/);expect(screen.getByRole('listitem').textContent).toContain('ACCOUNT_CREATED — actor 7 — subject 9');
+ expect(vi.mocked(api).mock.calls.at(-1)![0]).toBe('/api/v1/admin/audit?page=0&action=ACCOUNT_CREATED');
+});
