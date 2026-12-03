@@ -408,3 +408,9 @@ The audit endpoint accepts optional positive signed-64-bit `actorId`. Invalid/ov
 ADMIN can enter up to 64 characters in Search account logins and choose Search accounts. Matching is trimmed, case-insensitive literal substring search; percent and underscore are ordinary characters. Search combines with role/status before pagination. Clear account search resets only search. Draft edits do not change applied results; paging/refresh retain the applied query, shown separately.
 
 GET /api/v1/admin/accounts accepts optional q. Blank means all logins; a normalized query longer than 64 characters returns 400. Counts include only matching accounts. Existing ADMIN-only authorization and credential-free projections remain unchanged. This is live directory review, not a session inventory.
+
+
+## Review administrator account creation
+Successful creation through the ADMIN account API now records ACCOUNT_CREATED with the authenticated administrator as actor and the new account as subject. Select ACCOUNT CREATED in Security event action to review it, optionally filtering by actor/subject. Failed validation, duplicate, unauthorized or CSRF-rejected creation does not produce a successful creation event. If audit persistence fails, account creation rolls back. No password, hash, login or token is added to the event.
+
+This covers administrator provisioning through the application, not historical accounts or initial empty-store bootstrap. It does not backfill events or establish tamper-evident storage. The existing transaction, session/role permissions and no-email workflow remain in force.

@@ -24,6 +24,7 @@ class SessionApiTest {
     @Autowired AccountService accounts;
     @Autowired AccountRepository repository;
     @Autowired ObjectMapper json;
+    @Autowired com.ems.identity.service.AuditTrailService audit;
     private static final String PASSWORD = "Synthetic integration password!";
     @BeforeEach void seed() {
         repository.deleteAll();
@@ -243,4 +244,25 @@ class SessionApiTest {
         }
     }
 
+
+    @Test void administratorCreationAuditUsesSessionActorAndRejectedRequestsCreateNoEvent() throws Exception {
+        var admin=login("test-admin");
+        long actor=accounts.findIdentity("test-admin").orElseThrow().id();
+        String body=json.writeValueAsString(java.util.Map.of("login","audited-http-user","password",PASSWORD,"role","EMPLOYEE","actorId",999999,"subjectId",999998));
+        mvc.perform(post("/api/v1/admin/accounts").session(admin).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/accounts").with(csrf()).contentType("application/json").content(body)).andExpect(status().isUnauthorized());
+        for(String role:new String[]{"hr","manager","employee"}) {
+            mvc.perform(post("/api/v1/admin/accounts").session(login("test-"+role)).with(csrf()).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        }
+        assertTrue(accounts.findIdentity("audited-http-user").isEmpty());
+        var response=mvc.perform(post("/api/v1/admin/accounts").session(admin).with(csrf()).contentType("application/json").content(body)).andExpect(status().isCreated()).andReturn();
+        long target=json.readTree(response.getResponse().getContentAsString()).get("id").asLong();
+        var action=com.ems.identity.entity.SecurityEvent.Action.ACCOUNT_CREATED;
+        var created=audit.list(0,action,target,actor);assertEquals(1,created.size());
+        mvc.perform(get("/api/v1/admin/audit").session(admin).param("action","ACCOUNT_CREATED").param("subjectId",Long.toString(target)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].actorId").value(actor)).andExpect(jsonPath("$[0].subjectId").value(target));
+        mvc.perform(post("/api/v1/admin/accounts").session(admin).with(csrf()).contentType("application/json").content(body)).andExpect(status().isConflict());
+        assertEquals(1,audit.list(0,action,target,actor).size());
+        assertFalse(response.getResponse().getContentAsString().contains(PASSWORD));
+    }
 }

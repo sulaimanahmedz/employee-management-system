@@ -1,6 +1,9 @@
 package com.ems.identity.controller;
 
 import com.ems.identity.dto.AccountIdentity;
+import com.ems.identity.dto.SessionPrincipal;
+import com.ems.identity.service.AccountProvisioningService;
+import org.springframework.security.core.Authentication;
 import com.ems.identity.entity.AccountRole;
 import com.ems.identity.dto.AccountInput;
 import com.ems.identity.dto.AccountPage;
@@ -22,7 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin/accounts")
 public class AccountController {
     private final AccountService accounts;
-    public AccountController(AccountService accounts) { this.accounts = accounts; }
+    private final AccountProvisioningService provisioning;
+    public AccountController(AccountService accounts, AccountProvisioningService provisioning) { this.accounts = accounts; this.provisioning = provisioning; }
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail invalid(IllegalArgumentException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
@@ -36,7 +40,7 @@ public class AccountController {
         return accounts.list(page, role, enabled, q);
     }
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
-    public AccountIdentity create(@Valid @RequestBody AccountInput input) {
-        return accounts.provision(input.login(), input.password(), input.role());
+    public AccountIdentity create(Authentication auth, @Valid @RequestBody AccountInput input) {
+        return provisioning.provision(((SessionPrincipal) auth.getPrincipal()).accountId(), input.login(), input.password(), input.role());
     }
 }
