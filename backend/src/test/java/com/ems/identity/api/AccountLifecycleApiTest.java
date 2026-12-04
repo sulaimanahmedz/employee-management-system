@@ -124,4 +124,18 @@ class AccountLifecycleApiTest {
         mvc.perform(get("/api/v1/admin/audit?actorId=71")).andExpect(status().isUnauthorized());
     }
 
+
+    @Test void eventPeriodValidatesBoundsAndRetainsAdminOnlyAccess() throws Exception {
+        accounts.provision("period-admin",PASSWORD,AccountRole.ADMIN);var admin=login("period-admin",PASSWORD);
+        mvc.perform(get("/api/v1/admin/audit").session(admin).param("from","2000-01-01T00:00:00Z").param("before","2099-01-01T00:00:00Z").param("action","CREDENTIALS_ACCEPTED"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].action").value("CREDENTIALS_ACCEPTED"));
+        for(String before:new String[]{"bad","2000-01-01T00:00:00Z","1999-01-01T00:00:00Z"})
+            mvc.perform(get("/api/v1/admin/audit").session(admin).param("from","2000-01-01T00:00:00Z").param("before",before)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/admin/audit").session(admin).param("from","not-an-instant")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/admin/audit").param("from","2000-01-01T00:00:00Z")).andExpect(status().isUnauthorized());
+        for(var role:new AccountRole[]{AccountRole.HR,AccountRole.MANAGER,AccountRole.EMPLOYEE}) {
+            accounts.provision("period-"+role,PASSWORD,role);
+            mvc.perform(get("/api/v1/admin/audit").session(login("period-"+role,PASSWORD)).param("from","2000-01-01T00:00:00Z")).andExpect(status().isForbidden());
+        }
+    }
 }

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SecurityEventReview from '../../../src/features/identity/SecurityEventReview';
 import { api } from '../../../src/lib/api';
@@ -81,4 +81,29 @@ it('offers account creation review with actor and subject attribution',async()=>
  await user.selectOptions(screen.getByLabelText('Security event action'),'ACCOUNT_CREATED');
  await screen.findByText(/Event 81:/);expect(screen.getByRole('listitem').textContent).toContain('ACCOUNT_CREATED — actor 7 — subject 9');
  expect(vi.mocked(api).mock.calls.at(-1)![0]).toBe('/api/v1/admin/audit?page=0&action=ACCOUNT_CREATED');
+});
+
+it('applies UTC periods explicitly and retains them through paging before clearing only the period',async()=>{
+ vi.mocked(api).mockResolvedValue(events);render(<SecurityEventReview/>);const user=userEvent.setup();
+ await user.selectOptions(screen.getByLabelText('Security event action'),'PASSWORD_RESET');await screen.findByText(/Event 40:/);
+ await user.click(screen.getByRole('button',{name:'Older security events'}));await screen.findByText('Security events · Page 2');
+ const calls=vi.mocked(api).mock.calls.length;
+ fireEvent.change(screen.getByLabelText('Events from (UTC, inclusive)'),{target:{value:'2026-12-01'}});
+ fireEvent.change(screen.getByLabelText('Events before (UTC, exclusive)'),{target:{value:'2026-12-05'}});
+ expect(api).toHaveBeenCalledTimes(calls);
+ await user.click(screen.getByRole('button',{name:'Apply event period'}));await screen.findByText('Security events · Page 1');
+ expect(vi.mocked(api).mock.lastCall![0]).toBe('/api/v1/admin/audit?page=0&action=PASSWORD_RESET&from=2026-12-01T00:00:00Z&before=2026-12-05T00:00:00Z');
+ expect(screen.getByText(/Event period \(UTC\): 2026-12-01 inclusive to 2026-12-05 exclusive/)).toBeTruthy();
+ await user.click(screen.getByRole('button',{name:'Older security events'}));await screen.findByText('Security events · Page 2');
+ expect(vi.mocked(api).mock.lastCall![0]).toContain('page=1&action=PASSWORD_RESET&from=2026-12-01T00:00:00Z&before=2026-12-05T00:00:00Z');
+ fireEvent.change(screen.getByLabelText('Events before (UTC, exclusive)'),{target:{value:''}});
+ await user.click(screen.getByRole('button',{name:'Apply event period'}));await screen.findByText('Security events · Page 1');
+ expect(vi.mocked(api).mock.lastCall![0]).toContain('&from=2026-12-01T00:00:00Z');expect(vi.mocked(api).mock.lastCall![0]).not.toContain('&before=');
+ fireEvent.change(screen.getByLabelText('Events from (UTC, inclusive)'),{target:{value:''}});
+ fireEvent.change(screen.getByLabelText('Events before (UTC, exclusive)'),{target:{value:'2026-12-05'}});
+ await user.click(screen.getByRole('button',{name:'Apply event period'}));await screen.findByText(/Event 40:/);
+ expect(vi.mocked(api).mock.lastCall![0]).toBe('/api/v1/admin/audit?page=0&action=PASSWORD_RESET&before=2026-12-05T00:00:00Z');
+ await user.click(screen.getByRole('button',{name:'Clear event period'}));await screen.findByText(/Event 40:/);
+ expect(vi.mocked(api).mock.lastCall![0]).toBe('/api/v1/admin/audit?page=0&action=PASSWORD_RESET');
+ expect((screen.getByLabelText('Events before (UTC, exclusive)') as HTMLInputElement).value).toBe('');
 });
