@@ -80,4 +80,24 @@ class SecurityEventReviewIntegrationTest {
         assertTrue(audit.list(0,null,null,Long.MAX_VALUE).isEmpty());
     }
 
+
+    @Test void utcPeriodIsInclusiveAtStartExclusiveAtEndAndCombinesBeforePaging() {
+        events.deleteAll();
+        var start=java.time.Instant.parse("2026-12-04T00:00:00Z");var end=start.plusSeconds(86400);
+        events.saveAndFlush(new SecurityEvent(start.minusSeconds(1),SecurityEvent.Action.PASSWORD_CHANGED,7L,9L));
+        for(int i=0;i<21;i++) events.saveAndFlush(new SecurityEvent(start.plusSeconds(i),SecurityEvent.Action.PASSWORD_CHANGED,7L,9L));
+        events.saveAndFlush(new SecurityEvent(end,SecurityEvent.Action.PASSWORD_CHANGED,7L,9L));
+        events.saveAndFlush(new SecurityEvent(start,SecurityEvent.Action.ACCESS_DENIED,null,null));
+        events.saveAndFlush(new SecurityEvent(start,SecurityEvent.Action.PASSWORD_CHANGED,8L,9L));
+        events.saveAndFlush(new SecurityEvent(start,SecurityEvent.Action.PASSWORD_CHANGED,7L,8L));
+        var first=audit.list(0,SecurityEvent.Action.PASSWORD_CHANGED,9L,7L,start,end);
+        var second=audit.list(1,SecurityEvent.Action.PASSWORD_CHANGED,9L,7L,start,end);
+        assertEquals(20,first.size());assertEquals(1,second.size());assertEquals(start,second.get(0).occurredAt());
+        assertTrue(first.get(19).id()>second.get(0).id());
+        assertTrue(first.stream().allMatch(e->e.occurredAt().isBefore(end) && !e.occurredAt().isBefore(start)));
+        assertEquals(2,audit.list(1,SecurityEvent.Action.PASSWORD_CHANGED,9L,7L,null,end).size());
+        assertEquals(2,audit.list(1,SecurityEvent.Action.PASSWORD_CHANGED,9L,7L,start,null).size());
+        assertEquals(4,audit.list(1,null,null,null,start,end).size());
+        assertTrue(audit.list(0,null,null,null,end.plusSeconds(1),null).isEmpty());
+    }
 }

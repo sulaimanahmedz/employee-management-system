@@ -154,3 +154,6 @@ AccountController binds optional q and delegates normalization/length validation
 
 ## Atomic administrator provisioning audit
 AccountController extracts the trusted SessionPrincipal account ID and delegates creation to AccountProvisioningService. This focused identity service coordinates AccountService and AuditTrailService inside one transaction; their REQUIRED transactions join it. A failed event write rolls back the flushed account. Entities accept domain values only. Bootstrap continues using AccountService directly and is explicitly outside the administrator-creation event scope. The existing read-only review adds ACCOUNT_CREATED to its action selector.
+
+## Security event period review
+AccountLifecycleController binds optional Instant bounds; AuditTrailService validates their order and selects a parameterized repository period query combining action/actor/subject before paging. The original unbounded query paths remain compatible. Read-only transactions, audit writes, entity dependencies and authorization are unchanged. React keeps draft dates separate from applied UTC-midnight bounds.

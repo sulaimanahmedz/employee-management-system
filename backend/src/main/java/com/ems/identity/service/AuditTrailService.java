@@ -17,11 +17,15 @@ public class AuditTrailService {
         events.saveAndFlush(new SecurityEvent(Instant.now(), action, actor, subject));
     }
     @Transactional(readOnly = true) public List<SecurityEventView> list(int page, SecurityEvent.Action action, Long subjectId, Long actorId) {
+        return list(page, action, subjectId, actorId, null, null);
+    }
+    @Transactional(readOnly = true) public List<SecurityEventView> list(int page, SecurityEvent.Action action, Long subjectId, Long actorId, Instant from, Instant before) {
+        if (from != null && before != null && !from.isBefore(before)) throw new IllegalArgumentException("Invalid audit period");
         if (page < 0 || page > Integer.MAX_VALUE / 20) throw new IllegalArgumentException("Invalid audit page");
         if (subjectId != null && subjectId <= 0) throw new IllegalArgumentException("Invalid audit subject");
         if (actorId != null && actorId <= 0) throw new IllegalArgumentException("Invalid audit actor");
         var pageable = PageRequest.of(page, 20, Sort.by("id").descending());
-        var result = actorId != null ? events.findActorEvents(actorId, action, subjectId, pageable) : subjectId == null
+        var result = from != null || before != null ? events.findPeriodEvents(action, subjectId, actorId, from, before, pageable) : actorId != null ? events.findActorEvents(actorId, action, subjectId, pageable) : subjectId == null
             ? (action == null ? events.findAll(pageable) : events.findByAction(action, pageable))
             : (action == null ? events.findBySubjectId(subjectId, pageable) : events.findByActionAndSubjectId(action, subjectId, pageable));
         return result.stream()

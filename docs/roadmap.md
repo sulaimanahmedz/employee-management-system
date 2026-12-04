@@ -432,3 +432,6 @@ Adds ADMIN-only literal login search combined with role/status before pagination
 
 ## November 30 — Administrator account creation audit
 Adds atomic, actor-attributed ACCOUNT_CREATED records for successful administrator provisioning and exposes the category in security-event review. Unit/API/persistence/frontend integration and real-backend E2E cover trusted attribution, duplicate and access/CSRF rejection, audit-failure rollback, review recovery and responsive widths. No history is backfilled; bootstrap attribution, immutable retention, MFA/SSO and production operational readiness remain separate work. Exact validation and merge evidence belong in the feature PR.
+
+## December 4 — Security event UTC period investigation
+Adds inclusive-start/exclusive-end administrator audit filtering combined with action, actor and subject. Includes explicit apply/clear, pagination preservation, invalid-period errors and failed-read recovery. Unit/API/persistence/frontend integration and real-backend responsive E2E cover the usable flow; exact validation and merge evidence belongs in the feature PR. Immutable retention, exports, MFA/SSO and operational readiness remain separate requirements.

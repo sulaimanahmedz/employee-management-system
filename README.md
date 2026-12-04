@@ -414,3 +414,8 @@ GET /api/v1/admin/accounts accepts optional q. Blank means all logins; a normali
 Successful creation through the ADMIN account API now records ACCOUNT_CREATED with the authenticated administrator as actor and the new account as subject. Select ACCOUNT CREATED in Security event action to review it, optionally filtering by actor/subject. Failed validation, duplicate, unauthorized or CSRF-rejected creation does not produce a successful creation event. If audit persistence fails, account creation rolls back. No password, hash, login or token is added to the event.
 
 This covers administrator provisioning through the application, not historical accounts or initial empty-store bootstrap. It does not backfill events or establish tamper-evident storage. The existing transaction, session/role permissions and no-email workflow remain in force.
+
+## Review security events by UTC period
+ADMIN can apply Events from (inclusive) and Events before (exclusive), entered as UTC calendar dates. Either bound may be omitted. The start includes midnight; the end excludes midnight, so choose the following date to include an entire day. Before must be later than from. Apply resets paging; clear removes only the period. Other filters, paging and retry retain the applied period, independently of draft edits. Invalid periods fail without showing stale results.
+
+GET /api/v1/admin/audit accepts optional ISO-8601 instant parameters from and before, combined with action/subjectId/actorId before pagination. Malformed instants or non-increasing bounds return400. Existing ADMIN-only permissions and live offset ordering remain unchanged. This is operational investigation, not a frozen export or tamper-evident archive.

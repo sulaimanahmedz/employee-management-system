@@ -49,7 +49,10 @@ public class AccountLifecycleController {
     public void reset(@Valid @RequestBody ResetInput input) { accounts.reset(input.token(),input.newPassword()); }
     @GetMapping("/api/v1/admin/audit")
     public List<SecurityEventView> events(@RequestParam(defaultValue="0") int page,
-            @RequestParam(required=false) SecurityEvent.Action action, @RequestParam(required=false) Long subjectId, @RequestParam(required=false) Long actorId) { return audit.list(page, action, subjectId, actorId); }
+            @RequestParam(required=false) SecurityEvent.Action action, @RequestParam(required=false) Long subjectId, @RequestParam(required=false) Long actorId,
+            @RequestParam(required=false) java.time.Instant from, @RequestParam(required=false) java.time.Instant before) {
+        return audit.list(page, action, subjectId, actorId, from, before);
+    }
     @ExceptionHandler({IllegalArgumentException.class,BadCredentialsException.class})
     public ProblemDetail invalid(RuntimeException error) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Unable to complete account operation");
