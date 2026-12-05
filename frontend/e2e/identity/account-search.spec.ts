@@ -19,6 +19,6 @@ test.describe('Account login search',()=>{
   await input.fill('%');await directory.getByRole('button',{name:'Search accounts',exact:true}).click();await expect(directory.getByText('0 accounts · Page 1 of 1')).toBeVisible();
   await directory.getByRole('button',{name:'Clear account search'}).click();await expect(input).toHaveValue('');await expect(directory.getByLabel('Filter accounts by role')).toHaveValue('EMPLOYEE');await expect(directory.getByLabel('Filter accounts by status')).toHaveValue('true');await expect(directory.getByRole('listitem')).toHaveCount(10);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.getByRole('button',{name:'Sign out'}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get('/api/v1/admin/accounts?q=lookup')).status()).toBe(401);
+  await page.getByRole('button',{name: 'Sign out', exact: true }).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get('/api/v1/admin/accounts?q=lookup')).status()).toBe(401);
  });
 });

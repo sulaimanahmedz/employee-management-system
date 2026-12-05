@@ -15,8 +15,8 @@ test.describe('Authenticated sessions and least-privilege access', () => {
     await expect(page.getByRole('heading', { name: 'Your people, connected.' })).toBeVisible();
     expect((await page.context().request.get('/api/v1/employees')).status()).toBe(200);
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
     expect((await page.context().request.get('/api/v1/employees')).status()).toBe(401);
   });
@@ -29,7 +29,7 @@ test.describe('Authenticated sessions and least-privilege access', () => {
       await expect(page.getByRole('heading', { name: role === 'admin' ? 'Create account' : 'Access denied' })).toBeVisible();
       expect((await page.context().request.get('/api/v1/employees/1/documents')).status()).toBe(403);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-      await page.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
     });
   }

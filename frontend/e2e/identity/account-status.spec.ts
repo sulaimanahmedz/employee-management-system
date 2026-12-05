@@ -41,7 +41,7 @@ test.describe('Administrative account status review',()=>{
   await expect(page.getByRole('status')).toContainText('Account access saved.');
   await findAccount();await expect(row).toContainText('— Active');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  await page.getByRole('button',{name:'Sign out'}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
+  await page.getByRole('button',{name: 'Sign out', exact: true }).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
   expect((await context.request.get('/api/v1/admin/accounts')).status()).toBe(401);
  });
 });

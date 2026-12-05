@@ -35,7 +35,7 @@ test.describe('Administrative account directory',()=>{
     } finally {await context.setOffline(false);}
     await directory.getByRole('button',{name:'View accounts'}).click();
     await expect(directory.getByRole('listitem')).toHaveCount(10);
-    await page.getByRole('button',{name:'Sign out'}).click();
+    await page.getByRole('button',{name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
     expect((await context.request.get('/api/v1/admin/accounts')).status()).toBe(401);
   });

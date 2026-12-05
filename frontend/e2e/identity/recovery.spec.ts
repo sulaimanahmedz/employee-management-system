@@ -14,7 +14,7 @@ test.describe('Session and connection recovery', () => {
     await page.getByLabel('Password', { exact: true }).fill(process.env.EMS_E2E_PASSWORD!);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Your people, connected.' })).toBeVisible();
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   });
 
@@ -27,7 +27,7 @@ test.describe('Session and connection recovery', () => {
     const otherTab = await context.newPage();
     try {
       await otherTab.goto('/');
-      await otherTab.getByRole('button', { name: 'Sign out' }).click();
+      await otherTab.getByRole('button', { name: 'Sign out', exact: true }).click();
       await expect(otherTab.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
       await expect(page.getByRole('alert')).toContainText('Your session has expired');
       await expect(page.getByRole('heading', { name: 'Your people, connected.' })).toHaveCount(0);
@@ -36,7 +36,7 @@ test.describe('Session and connection recovery', () => {
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Your people, connected.' })).toBeVisible();
       expect((await context.request.get('/api/v1/employees')).status()).toBe(200);
-      await page.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
     } finally { await otherTab.close(); }
   });
@@ -52,7 +52,7 @@ test('server logout still succeeds when browser storage is unavailable', async (
   await page.getByLabel('Password', { exact: true }).fill(process.env.EMS_E2E_PASSWORD!);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your people, connected.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect((await context.request.get('/api/v1/employees')).status()).toBe(401);
