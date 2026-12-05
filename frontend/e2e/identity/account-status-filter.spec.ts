@@ -38,7 +38,7 @@ test.describe('Account access status filtering',()=>{
   await expect(directory.getByLabel('Filter accounts by role')).toHaveValue('MANAGER');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   expect((await directory.getByLabel('Filter accounts by status').boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.getByRole('button',{name:'Sign out'}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
+  await page.getByRole('button',{name: 'Sign out', exact: true }).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
   expect((await context.request.get('/api/v1/admin/accounts?enabled=false')).status()).toBe(401);
  });
 });

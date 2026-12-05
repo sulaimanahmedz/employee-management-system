@@ -13,6 +13,6 @@ test.describe('Security event UTC period investigation',()=>{
   await review.getByLabel('Events from (UTC, inclusive)').fill('2098-01-01');await review.getByRole('button',{name:'Apply event period'}).click();await expect(review.getByText('No security events on this page.')).toBeVisible();
   await review.getByRole('button',{name:'Clear event period'}).click();await expect(review.getByRole('listitem').first()).toContainText('SESSION_ESTABLISHED');await expect(review.getByLabel('Security event action')).toHaveValue('SESSION_ESTABLISHED');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect((await review.getByRole('button',{name:'Apply event period'}).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.getByRole('button',{name:'Sign out'}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get('/api/v1/admin/audit?from=2000-01-01T00:00:00Z')).status()).toBe(401);
+  await page.getByRole('button',{name: 'Sign out', exact: true }).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get('/api/v1/admin/audit?from=2000-01-01T00:00:00Z')).status()).toBe(401);
  });
 });

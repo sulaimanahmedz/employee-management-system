@@ -32,7 +32,7 @@ test.describe('Credential audit privacy boundary',()=>{
     await expect(page.getByRole('heading',{name:'Your people, connected.'})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     await expect(page.locator('body')).not.toContainText('AUTH_CREDENTIALS');
-    await page.getByRole('button',{name:'Sign out'}).click();
+    await page.getByRole('button',{name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
   });
 });

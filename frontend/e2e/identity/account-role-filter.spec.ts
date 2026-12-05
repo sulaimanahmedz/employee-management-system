@@ -39,7 +39,7 @@ test.describe('Account role review', () => {
     await expect(directory.getByRole('listitem')).toHaveCount(10);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     expect((await directory.getByLabel('Filter accounts by role').boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await page.getByRole('button',{name:'Sign out'}).click();
+    await page.getByRole('button',{name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
     expect((await context.request.get('/api/v1/admin/accounts?role=MANAGER')).status()).toBe(401);
   });

@@ -34,9 +34,9 @@ test.describe('Administrative account provisioning', () => {
       const forbidden=await other.request.post('/api/v1/admin/accounts',{headers:{[csrf.headerName]:csrf.token},data:{login:'escalation-attempt',password:process.env.EMS_E2E_PASSWORD!,role:'ADMIN'}});
       expect(forbidden.status()).toBe(403);
       expect((await other.request.get('/api/v1/admin/accounts')).status()).toBe(403);
-      await member.getByRole('button',{name:'Sign out'}).click();
+      await member.getByRole('button',{name: 'Sign out', exact: true }).click();
     } finally {await other.close();}
-    await page.getByRole('button',{name:'Sign out'}).click();
+    await page.getByRole('button',{name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
   });
   for (const role of ['ADMIN', 'HR', 'MANAGER']) {
@@ -53,7 +53,7 @@ test.describe('Administrative account provisioning', () => {
       await page.getByRole('button', { name: 'Create account', exact: true }).click();
       await expect(page.getByRole('status')).toHaveText(`Created ${login} with role ${role}.`);
       await expect(page.getByLabel('Account role')).toHaveValue('EMPLOYEE');
-      await page.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
       await page.getByLabel('Login', { exact: true }).fill(login);
       await page.getByLabel('Password', { exact: true }).fill(process.env.EMS_E2E_PASSWORD!);
@@ -72,7 +72,7 @@ test.describe('Administrative account provisioning', () => {
         })).status()).toBe(403);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-      await page.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
     });
   }

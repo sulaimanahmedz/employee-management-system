@@ -12,6 +12,6 @@ test.describe('Security event action filtering',()=>{
   await context.setOffline(true);try{await select.selectOption('PASSWORD_CHANGED');await expect(review.getByRole('alert')).toBeVisible();await expect(review.getByRole('listitem')).toHaveCount(0);}finally{await context.setOffline(false);}
   await review.getByRole('button',{name:'Retry security events'}).click();await expect(review.getByRole('status')).toContainText('Page 1');await expect(select).toHaveValue('PASSWORD_CHANGED');
   await select.selectOption('');await expect(review.getByRole('listitem')).toHaveCount(20);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.getByRole('button',{name:'Sign out'}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get('/api/v1/admin/audit?action=PASSWORD_CHANGED')).status()).toBe(401);
+  await page.getByRole('button',{name: 'Sign out', exact: true }).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get('/api/v1/admin/audit?action=PASSWORD_CHANGED')).status()).toBe(401);
  });
 });

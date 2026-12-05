@@ -41,6 +41,7 @@ public class Account {
     public void linkEmployee(Long id) { employeeId = id; securityVersion++; clearReset(); }
     public boolean isEnabled() { return enabled; }
     public long getSecurityVersion() { return securityVersion; }
+    public void revokeSessions() { securityVersion++; clearReset(); }
     public void changePassword(String hash) { passwordHash = hash; securityVersion++; clearReset(); }
     public void changeAccess(AccountRole nextRole, boolean active) {
         role = nextRole; enabled = active; securityVersion++; clearReset();

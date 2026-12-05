@@ -24,7 +24,7 @@ test.describe('Login abuse controls', () => {
     await page.getByLabel('Password', {exact:true}).fill(process.env.EMS_E2E_PASSWORD!);
     await page.getByRole('button', {name:'Sign in',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Your people, connected.'})).toBeVisible();
-    await page.getByRole('button',{name:'Sign out'}).click();
+    await page.getByRole('button',{name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
   });
 });

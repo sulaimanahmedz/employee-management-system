@@ -18,6 +18,6 @@ test.describe('Administrator account creation audit',()=>{
   await context.setOffline(true);try{await review.getByRole('button',{name:'View recent security events'}).click();await expect(review.getByRole('alert')).toBeVisible();await expect(review.getByRole('listitem')).toHaveCount(0);}finally{await context.setOffline(false);}
   await review.getByRole('button',{name:'Retry security events'}).click();await expect(review.getByRole('listitem')).toHaveCount(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect((await review.getByLabel('Security event action').boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.getByRole('button',{name:'Sign out'}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get('/api/v1/admin/audit?action=ACCOUNT_CREATED')).status()).toBe(401);
+  await page.getByRole('button',{name: 'Sign out', exact: true }).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get('/api/v1/admin/audit?action=ACCOUNT_CREATED')).status()).toBe(401);
  });
 });

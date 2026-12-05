@@ -17,7 +17,7 @@ public class IdentitySecurityConfiguration {
             .addFilterBefore(new SessionRevocationFilter(validity), org.springframework.security.web.csrf.CsrfFilter.class)
             .authorizeHttpRequests(access -> access
                 .requestMatchers("/actuator/health", "/error", "/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/auth/reset").permitAll()
-                .requestMatchers("/api/v1/auth/session", "/api/v1/auth/logout", "/api/v1/auth/profile", "/api/v1/auth/password").authenticated()
+                .requestMatchers("/api/v1/auth/session", "/api/v1/auth/logout", "/api/v1/auth/profile", "/api/v1/auth/password", "/api/v1/auth/sessions/revoke-all").authenticated()
                 .requestMatchers("/api/v1/admin/accounts", "/api/v1/admin/accounts/**", "/api/v1/admin/audit").hasRole("ADMIN")
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/self/employees", "/api/v1/self/employees/*").hasAnyRole("MANAGER", "EMPLOYEE")
                 .requestMatchers("/api/v1/employees", "/api/v1/employees/**").hasRole("HR")

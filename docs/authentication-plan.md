@@ -290,3 +290,6 @@ in URLs. Unit/API, embedded-server, frontend unit/integration and real-backend b
 cover absent request-cache sessions, preserved CSRF/login, no redirect/replay and logout.
 All authentication lifecycle/ownership/reset and operational gates remain required before
 merge; exact validation results are recorded in PR22.
+
+### Self-service session revocation
+All four roles may POST /api/v1/auth/sessions/revoke-all with valid CSRF to revoke only their authenticated account's existing sessions. No account selector is accepted. Password and role remain unchanged; recovery tokens are cancelled. SESSIONS_REVOKED records actor=subject=current account atomically. Revocation is enforced at the next request and does not cancel already-running work or wipe remote browser content. The UI confirms the action and handles uncertain responses without claiming success.

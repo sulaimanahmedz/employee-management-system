@@ -20,6 +20,6 @@ test.describe('Security event actor investigation',()=>{
   await review.getByRole('button',{name:'Clear actor filter'}).click();await expect(input).toHaveValue('');await expect(review.getByLabel('Security event action')).toHaveValue('PASSWORD_RESET');
   await expect(review.getByText(/Actor filter: All actors/)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.getByRole('button',{name:'Sign out'}).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get(`/api/v1/admin/audit?actorId=${actor.id}`)).status()).toBe(401);
+  await page.getByRole('button',{name: 'Sign out', exact: true }).click();await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();expect((await context.request.get(`/api/v1/admin/audit?actorId=${actor.id}`)).status()).toBe(401);
  });
 });

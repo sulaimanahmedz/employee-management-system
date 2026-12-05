@@ -157,3 +157,6 @@ AccountController extracts the trusted SessionPrincipal account ID and delegates
 
 ## Security event period review
 AccountLifecycleController binds optional Instant bounds; AuditTrailService validates their order and selects a parameterized repository period query combining action/actor/subject before paging. The original unbounded query paths remain compatible. Read-only transactions, audit writes, entity dependencies and authorization are unchanged. React keeps draft dates separate from applied UTC-midnight bounds.
+
+## Self-service session revocation
+SessionManagementController derives login only from Authentication and delegates to SessionManagementService. The transactional service locks that account, increments its security version through an entity method, clears recovery tokens and records SESSIONS_REVOKED through AuditTrailService in the same transaction. Existing per-request SessionRevocationFilter enforces revocation; no entity depends on DTOs. React clears authentication through existing sign-out notifications only after successful mutation. In-flight requests are not cancelled.
