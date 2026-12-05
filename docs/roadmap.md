@@ -435,3 +435,6 @@ Adds atomic, actor-attributed ACCOUNT_CREATED records for successful administrat
 
 ## December 4 — Security event UTC period investigation
 Adds inclusive-start/exclusive-end administrator audit filtering combined with action, actor and subject. Includes explicit apply/clear, pagination preservation, invalid-period errors and failed-read recovery. Unit/API/persistence/frontend integration and real-backend responsive E2E cover the usable flow; exact validation and merge evidence belongs in the feature PR. Immutable retention, exports, MFA/SSO and operational readiness remain separate requirements.
+
+## December 5 — Self-service sign out all sessions
+Adds confirmed self-only revocation for every role, unchanged-password fresh login, recovery-token cancellation and atomic actor-attributed auditing. Unit/API/persistence/frontend integration and real-backend two-browser E2E cover CSRF, role access, cross-user isolation, failures, rollback and responsive behavior. Validation and merge evidence belong in the feature PR. Device inventory, MFA/SSO and enterprise operational readiness remain separate work.

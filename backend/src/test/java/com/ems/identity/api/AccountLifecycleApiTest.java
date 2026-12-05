@@ -138,4 +138,22 @@ class AccountLifecycleApiTest {
             mvc.perform(get("/api/v1/admin/audit").session(login("period-"+role,PASSWORD)).param("from","2000-01-01T00:00:00Z")).andExpect(status().isForbidden());
         }
     }
+
+    @Test void everyRoleCanRevokeOnlyItsOwnSessionsWithCsrfAndSignInAgain() throws Exception {
+        accounts.provision("revoke-other",PASSWORD,AccountRole.EMPLOYEE);var unaffected=login("revoke-other",PASSWORD);
+        mvc.perform(post("/api/v1/auth/sessions/revoke-all").with(csrf())).andExpect(status().isUnauthorized());
+        for(var role:AccountRole.values()) {
+            var identity=accounts.provision("revoke-"+role,PASSWORD,role);
+            var first=login(identity.login(),PASSWORD);var second=login(identity.login(),PASSWORD);
+            mvc.perform(post("/api/v1/auth/sessions/revoke-all").session(first)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/auth/profile").session(second)).andExpect(status().isOk());
+            mvc.perform(post("/api/v1/auth/sessions/revoke-all").session(first).with(csrf()).param("login","revoke-other").param("id","999999"))
+                .andExpect(status().isNoContent());
+            for(var old:new MockHttpSession[]{first,second}) mvc.perform(get("/api/v1/auth/profile").session(old)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1/auth/profile").session(login(identity.login(),PASSWORD))).andExpect(status().isOk()).andExpect(jsonPath("$.role").value(role.name()));
+            mvc.perform(get("/api/v1/auth/profile").session(unaffected)).andExpect(status().isOk());
+            var records=events.findAll().stream().filter(e->e.getAction()==com.ems.identity.entity.SecurityEvent.Action.SESSIONS_REVOKED && identity.id().equals(e.getSubjectId())).toList();
+            assertEquals(1,records.size());assertEquals(identity.id(),records.get(0).getActorId());
+        }
+    }
 }

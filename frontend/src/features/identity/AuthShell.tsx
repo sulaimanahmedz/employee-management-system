@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import App from '../../App';
+import SessionManagement from './SessionManagement';
 import AccountProfile from './AccountProfile';
 import AccountSecurity from './AccountSecurity';
 import AccountManagement from './AccountManagement';
@@ -69,7 +70,7 @@ export default function AuthShell() {
     {error && <div className="auth-panel" role="alert">{error}<button type="button" disabled={busy} onClick={() => void loadSession()}>Retry session</button></div>}
     {identity ? <>
       <header className="auth-panel"><span>Signed in as {identity.login}</span><button disabled={busy} onClick={() => void signOut()}>Sign out</button></header>
-      <AccountProfile /><AccountSecurity />
+      <AccountProfile /><AccountSecurity /><SessionManagement />
       {identity.authorities.includes('ROLE_HR') ? <App /> : identity.authorities.includes('ROLE_ADMIN') ? <><AccountProvisioning /><AccountManagement /></> : <ScopedEmployees />}
     </> : <main className="auth-panel"><h1>Sign in</h1><p>Use your provisioned account. Public registration is not available.</p>
       <form onSubmit={event => void signIn(event)}>
