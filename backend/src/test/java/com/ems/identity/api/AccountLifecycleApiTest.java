@@ -156,4 +156,29 @@ class AccountLifecycleApiTest {
             assertEquals(1,records.size());assertEquals(identity.id(),records.get(0).getActorId());
         }
     }
+    @Test void administratorRevokesTargetSessionsWithCsrfAndCannotBeImpersonated() throws Exception {
+        var actor=accounts.provision("admin-revoke-api",PASSWORD,AccountRole.ADMIN);
+        var admin=login(actor.login(),PASSWORD);
+        for(var role:AccountRole.values()) {
+            var target=accounts.provision("admin-revoke-"+role,PASSWORD,role);
+            var one=login(target.login(),PASSWORD);var two=login(target.login(),PASSWORD);
+            String path="/api/v1/admin/accounts/"+target.id()+"/sessions/revoke-all";
+            mvc.perform(post(path).with(csrf())).andExpect(status().isUnauthorized());
+            if(role!=AccountRole.ADMIN) mvc.perform(post(path).session(one).with(csrf())).andExpect(status().isForbidden());
+            mvc.perform(post(path).session(admin)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/auth/profile").session(two)).andExpect(status().isOk());
+            var reset=mvc.perform(post("/api/v1/admin/accounts/"+target.id()+"/reset").session(admin).with(csrf())).andExpect(status().isOk()).andReturn();
+            String token=json.readTree(reset.getResponse().getContentAsString()).get("token").asText();
+            mvc.perform(post(path).session(admin).with(csrf()).contentType("application/json").content("{\"actorId\":999,\"accountId\":"+actor.id()+"}")).andExpect(status().isNoContent());
+            for(var session:new MockHttpSession[]{one,two}) mvc.perform(get("/api/v1/auth/profile").session(session)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1/auth/profile").session(admin)).andExpect(status().isOk());
+            mvc.perform(get("/api/v1/auth/profile").session(login(target.login(),PASSWORD))).andExpect(status().isOk()).andExpect(jsonPath("$.role").value(role.name()));
+            mvc.perform(post("/api/v1/auth/reset").with(csrf()).contentType("application/json").content(json.writeValueAsString(java.util.Map.of("token",token,"newPassword",PASSWORD+"new")))).andExpect(status().isBadRequest());
+            var audit=mvc.perform(get("/api/v1/admin/audit").session(admin).param("action","SESSIONS_REVOKED").param("actorId",actor.id().toString()).param("subjectId",target.id().toString())).andExpect(status().isOk()).andReturn();
+            assertEquals(1,json.readTree(audit.getResponse().getContentAsString()).size());
+        }
+        mvc.perform(post("/api/v1/admin/accounts/999999/sessions/revoke-all").session(admin).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/admin/accounts/"+actor.id()+"/sessions/revoke-all").session(admin).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/auth/profile").session(admin)).andExpect(status().isUnauthorized());
+    }
 }

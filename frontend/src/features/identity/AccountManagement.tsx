@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {api} from '../../lib/api';
+import AdminSessionRevocation from './AdminSessionRevocation';
 import SecurityEventReview from './SecurityEventReview';
 type Access={id:number;login:string;role:string;enabled:boolean};
 type Scope={employeeId:number|null;teamEmployeeIds:number[]};
@@ -23,7 +24,7 @@ export default function AccountManagement() {
   return <section className="auth-panel" aria-label="Manage account"><h2>Manage existing account</h2>
     <label>Account to manage<input type="number" min="1" value={id} disabled={busy} onChange={e=>{setId(e.target.value);setAccount(null);setTicket('');}}/></label>
     <button disabled={busy||!id} onClick={()=>void run(load)}>Load account</button>
-    {account&&<><p>Managing {account.login}</p>
+    {account&&<><p>Managing {account.login}</p><AdminSessionRevocation key={account.id} accountId={account.id} login={account.login}/>
       <label>Assigned role<select disabled={busy} value={role} onChange={e=>setRole(e.target.value)}>{['ADMIN','HR','MANAGER','EMPLOYEE'].map(r=><option key={r}>{r}</option>)}</select></label>
       <label><input type="checkbox" disabled={busy} checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>Account active</label>
       <button disabled={busy} onClick={()=>void run(async()=>{await api(`/api/v1/admin/accounts/${account.id}`,{method:'PUT',body:JSON.stringify({role,enabled})});setMessage('Account access saved. Existing sessions are revoked.');})}>Save account access</button>
