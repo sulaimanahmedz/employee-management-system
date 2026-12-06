@@ -26,4 +26,13 @@ class SessionManagementTest {
   var a=new Account("disabled","hash",AccountRole.EMPLOYEE);a.changeAccess(AccountRole.EMPLOYEE,false);when(accounts.lockByLogin("disabled")).thenReturn(Optional.of(a));
   assertEquals(401,assertThrows(ResponseStatusException.class,()->service.revokeAll("disabled")).getStatusCode().value());assertEquals(1,a.getSecurityVersion());verifyNoInteractions(audit);
  }
+ @Test void administratorRevokesOnlySelectedAccountAndMissingTargetIsNotAudited() {
+  var repository=mock(AccountRepository.class);var audit=mock(AuditTrailService.class);var service=new SessionManagementService(repository,audit);
+  var actor=new Account("admin","hash",AccountRole.ADMIN);ReflectionTestUtils.setField(actor,"id",1L);
+  var target=new Account("target","hash",AccountRole.EMPLOYEE);ReflectionTestUtils.setField(target,"id",2L);target.changeAccess(AccountRole.EMPLOYEE,false);
+  when(repository.lockAll()).thenReturn(java.util.List.of(actor,target));
+  service.revokeForAccount(1L,2L);assertEquals(0,actor.getSecurityVersion());assertEquals(2,target.getSecurityVersion());assertFalse(target.isEnabled());assertEquals("hash",target.getPasswordHash());
+  verify(audit).record(SecurityEvent.Action.SESSIONS_REVOKED,1L,2L);
+  assertEquals(404,assertThrows(ResponseStatusException.class,()->service.revokeForAccount(1L,3L)).getStatusCode().value());verifyNoMoreInteractions(audit);
+ }
 }

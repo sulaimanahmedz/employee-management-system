@@ -16,6 +16,13 @@ public class SessionManagementService {
         this.audit = audit;
     }
     @Transactional
+    public void revokeForAccount(Long actorId, Long accountId) {
+        var target = accounts.lockAll().stream().filter(account -> account.getId().equals(accountId)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        target.revokeSessions();
+        audit.record(SecurityEvent.Action.SESSIONS_REVOKED, actorId, target.getId());
+    }
+    @Transactional
     public void revokeAll(String login) {
         var account = accounts.lockByLogin(login).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         if (!account.isEnabled()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

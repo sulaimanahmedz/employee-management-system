@@ -31,4 +31,16 @@ class SessionManagementIntegrationTest {
   assertThrows(IllegalStateException.class,()->sessions.revokeAll(a.login()));
   assertEquals(0,repository.findById(a.id()).orElseThrow().getSecurityVersion());assertTrue(audit.list(0,SecurityEvent.Action.SESSIONS_REVOKED,a.id(),a.id()).isEmpty());
  }
+ @Test void administratorRevocationCommitsAndAuditFailureRollsBack() {
+  var actor=accounts.provision("admin-revoke-persist","Synthetic password!",AccountRole.ADMIN);
+  var target=accounts.provision("admin-revoke-target","Synthetic password!",AccountRole.MANAGER);
+  sessions.revokeForAccount(actor.id(),target.id());
+  assertEquals(1,repository.findById(target.id()).orElseThrow().getSecurityVersion());
+  assertEquals(0,repository.findById(actor.id()).orElseThrow().getSecurityVersion());
+  assertEquals(1,audit.list(0,SecurityEvent.Action.SESSIONS_REVOKED,target.id(),actor.id()).size());
+  doThrow(new IllegalStateException("synthetic failure")).when(audit).record(SecurityEvent.Action.SESSIONS_REVOKED,actor.id(),target.id());
+  assertThrows(IllegalStateException.class,()->sessions.revokeForAccount(actor.id(),target.id()));
+  assertEquals(1,repository.findById(target.id()).orElseThrow().getSecurityVersion());
+  assertEquals(1,audit.list(0,SecurityEvent.Action.SESSIONS_REVOKED,target.id(),actor.id()).size());
+ }
 }
