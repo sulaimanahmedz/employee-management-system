@@ -99,4 +99,13 @@ class AccountLifecycleTest {
         }
         assertNull(a.getResetDigest());verifyNoInteractions(audit);
     }
+    @Test void cancellationClearsOnlyRecoveryAndRejectsMissingAccount() {
+        var actor=account(1,AccountRole.ADMIN);var target=account(2,AccountRole.EMPLOYEE);
+        target.changeAccess(AccountRole.EMPLOYEE,false);target.issueReset("digest",now.plusSeconds(900));
+        when(accounts.lockAll()).thenReturn(List.of(actor,target));
+        service.cancelReset(1L,2L);assertNull(target.getResetDigest());assertNull(target.getResetExpiresAt());
+        assertEquals(1,target.getSecurityVersion());assertEquals("old-hash",target.getPasswordHash());assertFalse(target.isEnabled());assertEquals(AccountRole.EMPLOYEE,target.getRole());
+        verify(audit).record(SecurityEvent.Action.RESET_CANCELLED,1L,2L);
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->service.cancelReset(1L,3L)).getStatusCode().value());verifyNoMoreInteractions(audit);
+    }
 }

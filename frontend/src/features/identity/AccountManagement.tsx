@@ -32,6 +32,8 @@ export default function AccountManagement() {
       <label>Team employee IDs<input disabled={busy} value={team} onChange={e=>setTeam(e.target.value)} placeholder="Comma-separated IDs; managers only"/></label>
       <button disabled={busy} onClick={()=>void run(async()=>{await api(`/api/v1/admin/accounts/${account.id}/scope`,{method:'PUT',body:JSON.stringify({employeeId:employee?Number(employee):null,teamEmployeeIds:team.split(',').filter(Boolean).map(Number)})});setMessage('Employee scope saved. Existing sessions are revoked.');})}>Save employee scope</button>
       <button disabled={busy} onClick={()=>void run(async()=>{const result=await api<{token:string;expiresAt:string}>(`/api/v1/admin/accounts/${account.id}/reset`,{method:'POST'});setTicket(result.token);setMessage(`Single-use reset token expires at ${result.expiresAt}. Verify the recipient before manual handoff.`);})}>Issue reset token</button>
+      <p>Cancel the current recovery token if it should no longer be used. This keeps existing sessions and the password unchanged.</p>
+      <button disabled={busy} onClick={()=>{if(window.confirm(`Cancel the current reset token for ${account.login} (account ${account.id})?`)) void run(async()=>{await api(`/api/v1/admin/accounts/${account.id}/reset/cancellation`,{method:'POST'});setMessage('Reset token cancellation completed. Existing sessions and password are unchanged.');});}}>Cancel issued reset token</button>
     </>}
     {ticket&&<div><label>Issued reset token<input readOnly value={ticket}/></label><button onClick={()=>setTicket('')}>Dismiss reset token</button></div>}
     <SecurityEventReview/>

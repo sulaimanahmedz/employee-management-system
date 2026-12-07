@@ -62,6 +62,12 @@ public class AccountLifecycleService {
         audit.record(SecurityEvent.Action.ACCOUNT_ACCESS_CHANGED,actor,id);
         return view(target);
     }
+    public void cancelReset(Long actor, Long id) {
+        var target=accounts.lockAll().stream().filter(a -> a.getId().equals(id)).findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        target.clearReset();
+        audit.record(SecurityEvent.Action.RESET_CANCELLED,actor,id);
+    }
     public ResetTicket issueReset(Long actor, Long id) {
         var target=accounts.lockAll().stream().filter(a -> a.getId().equals(id)).findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
