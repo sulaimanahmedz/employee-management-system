@@ -184,7 +184,7 @@ class AccountLifecycleApiTest {
     @Test void administratorCancelsRecoveryWithoutRevokingSessionsAndLaterRecoveryWorks() throws Exception {
         var actor=accounts.provision("cancel-api-admin",PASSWORD,AccountRole.ADMIN);var admin=login(actor.login(),PASSWORD);
         for(var role:AccountRole.values()) {
-            var target=accounts.provision("cancel-api-"+role,PASSWORD,role);var session=login(target.login(),PASSWORD);
+            var target=accounts.provision("cancel-api-target-"+role,PASSWORD,role);var session=login(target.login(),PASSWORD);
             String root="/api/v1/admin/accounts/"+target.id()+"/reset";String path=root+"/cancellation";
             var issued=mvc.perform(post(root).session(admin).with(csrf())).andExpect(status().isOk()).andReturn();String token=json.readTree(issued.getResponse().getContentAsString()).get("token").asText();
             mvc.perform(post(path).with(csrf())).andExpect(status().isUnauthorized());
