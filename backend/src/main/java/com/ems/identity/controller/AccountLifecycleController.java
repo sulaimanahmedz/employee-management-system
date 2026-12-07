@@ -45,6 +45,10 @@ public class AccountLifecycleController {
     public ResetTicket issue(Authentication auth,@PathVariable Long id) {
         return accounts.issueReset(((SessionPrincipal)auth.getPrincipal()).accountId(),id);
     }
+    @PostMapping("/api/v1/admin/accounts/{id}/reset/cancellation") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelReset(Authentication auth,@PathVariable Long id) {
+        accounts.cancelReset(((SessionPrincipal)auth.getPrincipal()).accountId(),id);
+    }
     @PostMapping("/api/v1/auth/reset") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reset(@Valid @RequestBody ResetInput input) { accounts.reset(input.token(),input.newPassword()); }
     @GetMapping("/api/v1/admin/audit")
