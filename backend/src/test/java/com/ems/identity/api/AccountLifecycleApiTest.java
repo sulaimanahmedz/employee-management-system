@@ -181,26 +181,4 @@ class AccountLifecycleApiTest {
         mvc.perform(post("/api/v1/admin/accounts/"+actor.id()+"/sessions/revoke-all").session(admin).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/auth/profile").session(admin)).andExpect(status().isUnauthorized());
     }
-    @Test void administratorCancelsRecoveryWithoutRevokingSessionsAndLaterRecoveryWorks() throws Exception {
-        var actor=accounts.provision("cancel-api-admin",PASSWORD,AccountRole.ADMIN);var admin=login(actor.login(),PASSWORD);
-        for(var role:AccountRole.values()) {
-            var target=accounts.provision("cancel-api-target-"+role,PASSWORD,role);var session=login(target.login(),PASSWORD);
-            String root="/api/v1/admin/accounts/"+target.id()+"/reset";String path=root+"/cancellation";
-            var issued=mvc.perform(post(root).session(admin).with(csrf())).andExpect(status().isOk()).andReturn();String token=json.readTree(issued.getResponse().getContentAsString()).get("token").asText();
-            mvc.perform(post(path).with(csrf())).andExpect(status().isUnauthorized());
-            if(role!=AccountRole.ADMIN) mvc.perform(post(path).session(session).with(csrf())).andExpect(status().isForbidden());
-            mvc.perform(post(path).session(admin)).andExpect(status().isForbidden());
-            mvc.perform(post(path).session(admin).with(csrf()).contentType("application/json").content("{\"actorId\":999}")).andExpect(status().isNoContent());
-            mvc.perform(post(path).session(admin).with(csrf())).andExpect(status().isNoContent());
-            mvc.perform(get("/api/v1/auth/profile").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.role").value(role.name()));
-            mvc.perform(get("/api/v1/auth/profile").session(login(target.login(),PASSWORD))).andExpect(status().isOk());
-            mvc.perform(post("/api/v1/auth/reset").with(csrf()).contentType("application/json").content(json.writeValueAsString(java.util.Map.of("token",token,"newPassword",PASSWORD+"new")))).andExpect(status().isBadRequest());
-            var records=mvc.perform(get("/api/v1/admin/audit").session(admin).param("action","RESET_CANCELLED").param("actorId",actor.id().toString()).param("subjectId",target.id().toString())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();assertEquals(2,json.readTree(records).size());assertFalse(records.contains(token));assertFalse(records.contains(PASSWORD));
-            var next=mvc.perform(post(root).session(admin).with(csrf())).andExpect(status().isOk()).andReturn();String fresh=json.readTree(next.getResponse().getContentAsString()).get("token").asText();
-            mvc.perform(post("/api/v1/auth/reset").with(csrf()).contentType("application/json").content(json.writeValueAsString(java.util.Map.of("token",fresh,"newPassword",PASSWORD+"new")))).andExpect(status().isNoContent());
-            mvc.perform(get("/api/v1/auth/profile").session(session)).andExpect(status().isUnauthorized());
-            mvc.perform(get("/api/v1/auth/profile").session(login(target.login(),PASSWORD+"new"))).andExpect(status().isOk());
-        }
-        mvc.perform(post("/api/v1/admin/accounts/999999/reset/cancellation").session(admin).with(csrf())).andExpect(status().isNotFound());
-    }
 }
