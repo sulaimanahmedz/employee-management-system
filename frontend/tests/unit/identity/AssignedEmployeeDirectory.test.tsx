@@ -1,0 +1,20 @@
+import {cleanup,fireEvent,render,screen} from '@testing-library/react';
+import {afterEach,expect,it,vi} from 'vitest';
+import ScopedEmployees from '../../../src/features/identity/ScopedEmployees';
+import {api} from '../../../src/lib/api';
+vi.mock('../../../src/lib/api',()=>({api:vi.fn()}));
+afterEach(()=>{cleanup();vi.resetAllMocks();});
+it('shows named assignments and clears stale summaries on failed refresh before retry',async()=>{
+ const request=vi.mocked(api);
+ const entries=[{id:8,firstName:'Synthetic',lastName:'Owner',department:'QA',jobTitle:'Analyst'},{id:9,firstName:'Synthetic',lastName:'Team',department:'Design',jobTitle:'Designer'}];
+ request.mockResolvedValueOnce(entries);render(<ScopedEmployees/>);
+ fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));
+ expect((await screen.findByRole('region',{name:'Employee 8'})).textContent).toContain('Synthetic Owner');
+ expect(screen.getByRole('region',{name:'Employee 9'}).textContent).toContain('Design — Designer');
+ expect(request).toHaveBeenCalledExactlyOnceWith('/api/v1/self/employees/directory');
+ request.mockRejectedValueOnce(new Error('deleted assignment'));
+ fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));
+ await screen.findByRole('alert');expect(screen.queryByRole('region',{name:'Employee 8'})).toBeNull();expect(screen.queryByRole('region',{name:'Employee 9'})).toBeNull();
+ request.mockResolvedValueOnce(entries.slice(0,1));fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));
+ await screen.findByRole('region',{name:'Employee 8'});expect(screen.queryByRole('alert')).toBeNull();expect(screen.queryByRole('region',{name:'Employee 9'})).toBeNull();
+});

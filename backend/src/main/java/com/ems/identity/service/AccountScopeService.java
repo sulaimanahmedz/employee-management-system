@@ -1,5 +1,6 @@
 package com.ems.identity.service;
 import com.ems.identity.dto.ScopeView;
+import com.ems.identity.dto.AssignedEmployeeSummary;
 import com.ems.identity.entity.AccountRole;
 import com.ems.identity.entity.SecurityEvent;
 import com.ems.identity.entity.TeamMembership;
@@ -53,6 +54,12 @@ public class AccountScopeService {
         if (account.getEmployeeId()!=null) ids.add(account.getEmployeeId());
         if (account.getRole()==AccountRole.MANAGER) teams.findByManagerIdOrderByEmployeeId(id).forEach(m -> ids.add(m.getEmployeeId()));
         return List.copyOf(ids);
+    }
+    @Transactional(readOnly=true)
+    public List<AssignedEmployeeSummary> directory(Long id) {
+        return permittedIds(id).stream().map(employees::get)
+                .map(employee -> new AssignedEmployeeSummary(employee.id(), employee.firstName(),
+                        employee.lastName(), employee.department(), employee.jobTitle())).toList();
     }
     @Transactional(readOnly=true) public EmployeeResponse read(Long id,Long employee) {
         if (!permittedIds(id).contains(employee)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);

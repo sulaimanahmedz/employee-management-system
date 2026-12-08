@@ -44,7 +44,17 @@ test.describe('Account lifecycle and session revocation',()=>{
    await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();await expect(page.getByText(`Managing ${login}`)).toBeVisible();
    await page.getByLabel('Team employee IDs').fill(String(employee.id));await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('Employee scope saved.');
    await user.getByRole('button',{name:'View assigned employees'}).click();await expect(user.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();await signIn(user,login,password);
-   await user.getByRole('button',{name:'View assigned employees'}).click();await user.getByRole('button',{name:`View employee ${employee.id}`,exact:true}).click();await expect(user.getByRole('heading',{name:'Synthetic Scoped'})).toBeVisible();
+   await user.getByRole('button',{name:'View assigned employees'}).click();
+   await expect(user.getByRole('region',{name:`Employee ${employee.id}`,exact:true})).toContainText('Synthetic Scoped');
+   await expect(user.getByRole('region',{name:`Employee ${employee.id}`,exact:true})).toContainText('QA — Analyst');
+   await member.setOffline(true);
+   try {
+    await user.getByRole('button',{name:'View assigned employees'}).click();
+    await expect(user.getByRole('alert')).toContainText('Unable to load assigned employee data');
+    await expect(user.getByRole('region',{name:`Employee ${employee.id}`,exact:true})).toHaveCount(0);
+   } finally {await member.setOffline(false);}
+   await user.getByRole('button',{name:'View assigned employees'}).click();
+   await user.getByRole('button',{name:`View employee ${employee.id}`,exact:true}).click();await expect(user.getByRole('heading',{name:'Synthetic Scoped'})).toBeVisible();
    expect((await member.request.get('/api/v1/self/employees/999999')).status()).toBe(403);expect((await member.request.get(`/api/v1/employees/${employee.id}/documents`)).status()).toBe(403);
    expect(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
    await page.getByLabel('Team employee IDs').fill('');await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('Employee scope saved.');

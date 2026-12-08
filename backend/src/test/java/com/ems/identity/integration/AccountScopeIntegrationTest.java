@@ -31,6 +31,8 @@ class AccountScopeIntegrationTest {
         assertThrows(ResponseStatusException.class,()->scopes.read(manager.id(),own.id()));
         scopes.replace(99L,manager.id(),own.id(),List.of(team.id(),team.id()));
         assertEquals(List.of(own.id(),team.id()),scopes.permittedIds(manager.id()));
+        assertEquals(List.of(own.id(),team.id()),scopes.directory(manager.id()).stream().map(com.ems.identity.dto.AssignedEmployeeSummary::id).toList());
+        assertEquals("Team",scopes.directory(manager.id()).get(1).lastName());
         assertEquals(team.email(),scopes.read(manager.id(),team.id()).email());
         assertEquals(List.of(team.id()),scopes.scope(manager.id()).teamEmployeeIds());
         assertThrows(ResponseStatusException.class,()->scopes.replace(99L,user.id(),own.id(),List.of()));
@@ -42,13 +44,25 @@ class AccountScopeIntegrationTest {
         assertThrows(ResponseStatusException.class,()->scopes.read(user.id(),own.id()));
         lifecycle.changeAccess(99L,manager.id(),AccountRole.EMPLOYEE,true);
         assertEquals(List.of(own.id()),scopes.permittedIds(manager.id()));
+        assertEquals(List.of(own.id()),scopes.directory(manager.id()).stream().map(com.ems.identity.dto.AssignedEmployeeSummary::id).toList());
         lifecycle.changeAccess(99L,manager.id(),AccountRole.MANAGER,true);
         assertTrue(scopes.scope(manager.id()).teamEmployeeIds().isEmpty());
         scopes.replace(99L,manager.id(),null,List.of());
         assertTrue(scopes.permittedIds(manager.id()).isEmpty());
+        assertTrue(scopes.directory(manager.id()).isEmpty());
         assertTrue(events.count()>=8);
         assertThrows(ResponseStatusException.class,()->scopes.scope(Long.MAX_VALUE));
         assertThrows(ResponseStatusException.class,()->scopes.replace(99L,Long.MAX_VALUE,null,List.of()));
         assertThrows(ResponseStatusException.class,()->scopes.permittedIds(Long.MAX_VALUE));
+    }
+    @Test void deletedAssignmentFailsClosedUntilAdministratorRemovesIt() {
+        var user=accounts.provision("directory-deleted","Synthetic directory password!",AccountRole.EMPLOYEE);
+        var record=employees.create(new EmployeeRequest("Synthetic","Deleted","directory-deleted@example.com","QA","Analyst",EmployeeStatus.ACTIVE));
+        scopes.replace(99L,user.id(),record.id(),List.of());
+        assertEquals(record.id(),scopes.directory(user.id()).get(0).id());
+        employees.delete(record.id());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->scopes.directory(user.id())).getStatusCode().value());
+        scopes.replace(99L,user.id(),null,List.of());
+        assertTrue(scopes.directory(user.id()).isEmpty());
     }
 }
