@@ -38,12 +38,20 @@ class AccountScopeApiTest {
     mvc.perform(get(scope).with(auth)).andExpect(status().isForbidden());
     mvc.perform(put(scope).with(auth).with(csrf()).contentType("application/json").content("{\"employeeId\":null,\"teamEmployeeIds\":[]}")).andExpect(status().isForbidden());
    }
+   mvc.perform(get("/api/v1/self/employees/directory").with(auth)).andExpect(status().is(role==AccountRole.MANAGER||role==AccountRole.EMPLOYEE?200:403));
    mvc.perform(get("/api/v1/self/employees").with(auth)).andExpect(status().is(role==AccountRole.MANAGER||role==AccountRole.EMPLOYEE?200:403));
    mvc.perform(get("/api/v1/self/employees/"+employee.id()).with(auth)).andExpect(status().isForbidden());
    mvc.perform(put("/api/v1/self/employees/"+employee.id()).with(auth).with(csrf()).contentType("application/json").content("{}")).andExpect(status().isForbidden());
   }
   var result=mvc.perform(post("/api/v1/auth/login").with(csrf()).param("username","scope-owner").param("password","Synthetic account password!")).andExpect(status().isNoContent()).andReturn();
   var session=(org.springframework.mock.web.MockHttpSession)result.getRequest().getSession(false);
+  mvc.perform(get("/api/v1/self/employees/directory").session(session)).andExpect(status().isOk())
+   .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(employee.id()))
+   .andExpect(jsonPath("$[0].firstName").value("Synthetic")).andExpect(jsonPath("$[0].lastName").value("Owner"))
+   .andExpect(jsonPath("$[0].department").value("QA")).andExpect(jsonPath("$[0].jobTitle").value("Analyst"))
+   .andExpect(jsonPath("$[0].email").doesNotExist()).andExpect(jsonPath("$[0].status").doesNotExist());
+  mvc.perform(get("/api/v1/self/employees/directory")).andExpect(status().isUnauthorized());
+  mvc.perform(post("/api/v1/self/employees/directory").session(session).with(csrf())).andExpect(status().isForbidden());
   mvc.perform(get("/api/v1/self/employees").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(employee.id()));
   mvc.perform(get("/api/v1/self/employees/"+employee.id()).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value("scope-api@example.com"));
   mvc.perform(get("/api/v1/self/employees/999999").session(session)).andExpect(status().isForbidden());

@@ -22,9 +22,9 @@ it('clears scoped employee data when a revoked session returns 401',async()=>{
   if(url.endsWith('/csrf'))return Response.json({headerName:'X-CSRF-TOKEN',token:'synthetic'});
   if(url.endsWith('/session'))return Response.json({login:'synthetic-manager',authorities:['ROLE_MANAGER']});
   if(revoked)return new Response(null,{status:401});
-  if(url.endsWith('/employees'))return Response.json([12]);
+  if(url.endsWith('/directory'))return Response.json([{id:12,firstName:'Synthetic',lastName:'Person',department:'QA',jobTitle:'Analyst'}]);
   return Response.json({id:12,firstName:'Synthetic',lastName:'Person',email:'synthetic@example.com',department:'QA',jobTitle:'Analyst',status:'ACTIVE'});
  }));
- render(<AuthShell/>);const user=userEvent.setup();await user.click(await screen.findByRole('button',{name:'View assigned employees'}));await user.click(await screen.findByRole('button',{name:'View employee 12'}));await screen.findByText('synthetic@example.com');
- revoked=true;await user.click(screen.getByRole('button',{name:'View employee 12'}));await screen.findByRole('heading',{name:'Sign in'});expect(screen.queryByText('synthetic@example.com')).toBeNull();
+ render(<AuthShell/>);const user=userEvent.setup();await user.click(await screen.findByRole('button',{name:'View assigned employees'}));expect((await screen.findByRole('region',{name:'Employee 12'})).textContent).toContain('Synthetic Person');await user.click(await screen.findByRole('button',{name:'View employee 12'}));await screen.findByText('synthetic@example.com');
+ revoked=true;await user.click(screen.getByRole('button',{name:'View employee 12'}));await screen.findByRole('heading',{name:'Sign in'});expect(screen.queryByText('synthetic@example.com')).toBeNull();expect(screen.queryByRole('region',{name:'Employee 12'})).toBeNull();
 });

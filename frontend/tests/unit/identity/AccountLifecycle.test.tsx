@@ -55,7 +55,7 @@ describe('Account lifecycle forms',()=>{
  });
  it('only presents explicitly assigned profiles and clears stale detail on errors',async()=>{
   render(<ScopedEmployees/>);expect(screen.getByRole('heading',{name:'Access denied'})).toBeTruthy();
-  request.mockResolvedValueOnce([8]);fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));await screen.findByRole('heading',{name:'My employee access'});
+  request.mockResolvedValueOnce([{id:8,firstName:'Synthetic',lastName:'Person',department:'QA',jobTitle:'Analyst'}]);fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));await screen.findByRole('heading',{name:'My employee access'});
   request.mockResolvedValueOnce({id:8,firstName:'Synthetic',lastName:'Person',email:'person@example.com',department:'QA',jobTitle:'Analyst',status:'ACTIVE'});
   fireEvent.click(screen.getByRole('button',{name:'View employee 8'}));await screen.findByRole('heading',{name:'Synthetic Person'});
   request.mockRejectedValueOnce(new Error('denied'));fireEvent.click(screen.getByRole('button',{name:'View employee 8'}));await screen.findByRole('alert');expect(screen.queryByText('person@example.com')).toBeNull();
