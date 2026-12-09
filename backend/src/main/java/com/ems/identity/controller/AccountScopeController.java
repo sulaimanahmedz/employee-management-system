@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AccountScopeController {
@@ -26,8 +27,8 @@ public class AccountScopeController {
     @GetMapping("/api/v1/self/employees")
     public List<Long> permitted(Authentication auth) { return scopes.permittedIds(((SessionPrincipal)auth.getPrincipal()).accountId()); }
     @GetMapping("/api/v1/self/employees/directory")
-    public List<AssignedEmployeeSummary> directory(Authentication auth) {
-        return scopes.directory(((SessionPrincipal)auth.getPrincipal()).accountId());
+    public List<AssignedEmployeeSummary> directory(Authentication auth, @RequestParam(defaultValue="") String q) {
+        return scopes.searchDirectory(((SessionPrincipal)auth.getPrincipal()).accountId(), q);
     }
     @GetMapping("/api/v1/self/employees/{id}")
     public EmployeeResponse employee(Authentication auth,@PathVariable Long id) { return scopes.read(((SessionPrincipal)auth.getPrincipal()).accountId(),id); }

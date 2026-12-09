@@ -9,6 +9,7 @@ import com.ems.identity.repository.TeamMembershipRepository;
 import com.ems.employee.service.EmployeeService;
 import com.ems.employee.dto.EmployeeResponse;
 import java.util.List;
+import java.util.Locale;
 import java.util.LinkedHashSet;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -60,6 +61,15 @@ public class AccountScopeService {
         return permittedIds(id).stream().map(employees::get)
                 .map(employee -> new AssignedEmployeeSummary(employee.id(), employee.firstName(),
                         employee.lastName(), employee.department(), employee.jobTitle())).toList();
+    }
+    @Transactional(readOnly=true)
+    public List<AssignedEmployeeSummary> searchDirectory(Long id, String query) {
+        String term=query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        if (term.length()>100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Search must be at most 100 characters");
+        return directory(id).stream().filter(employee -> term.isEmpty()
+                || (employee.firstName()+" "+employee.lastName()).toLowerCase(Locale.ROOT).contains(term)
+                || employee.department().toLowerCase(Locale.ROOT).contains(term)
+                || employee.jobTitle().toLowerCase(Locale.ROOT).contains(term)).toList();
     }
     @Transactional(readOnly=true) public EmployeeResponse read(Long id,Long employee) {
         if (!permittedIds(id).contains(employee)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);

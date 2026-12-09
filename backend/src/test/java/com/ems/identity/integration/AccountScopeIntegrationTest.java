@@ -65,4 +65,20 @@ class AccountScopeIntegrationTest {
         scopes.replace(99L,user.id(),null,List.of());
         assertTrue(scopes.directory(user.id()).isEmpty());
     }
+    @Test void searchNeverIncludesMatchingEmployeesOutsideCurrentScope() {
+        var manager=accounts.provision("search-manager","Synthetic directory password!",AccountRole.MANAGER);
+        var employee=accounts.provision("search-owner","Synthetic directory password!",AccountRole.EMPLOYEE);
+        var own=employees.create(new EmployeeRequest("Search","Owner","search-own@example.com","QA","Analyst",EmployeeStatus.ACTIVE));
+        var team=employees.create(new EmployeeRequest("Search","Team","search-team@example.com","Design","Engineer",EmployeeStatus.ACTIVE));
+        employees.create(new EmployeeRequest("Search","Outside","search-outside@example.com","Design","Engineer",EmployeeStatus.ACTIVE));
+        scopes.replace(99L,manager.id(),null,List.of(own.id(),team.id()));
+        scopes.replace(99L,employee.id(),own.id(),List.of());
+        assertEquals(List.of(team.id()),scopes.searchDirectory(manager.id()," ENGINEER ").stream().map(com.ems.identity.dto.AssignedEmployeeSummary::id).toList());
+        assertTrue(scopes.searchDirectory(employee.id(),"Engineer").isEmpty());
+        assertEquals(own.id(),scopes.searchDirectory(employee.id(),"Search Owner").get(0).id());
+        scopes.replace(99L,manager.id(),null,List.of(own.id()));
+        assertTrue(scopes.searchDirectory(manager.id(),"Design").isEmpty());
+        employees.delete(own.id());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->scopes.searchDirectory(employee.id(),"unmatched")).getStatusCode().value());
+    }
 }
