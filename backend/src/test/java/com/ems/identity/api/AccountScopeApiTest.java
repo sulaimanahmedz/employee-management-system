@@ -50,6 +50,10 @@ class AccountScopeApiTest {
    .andExpect(jsonPath("$[0].firstName").value("Synthetic")).andExpect(jsonPath("$[0].lastName").value("Owner"))
    .andExpect(jsonPath("$[0].department").value("QA")).andExpect(jsonPath("$[0].jobTitle").value("Analyst"))
    .andExpect(jsonPath("$[0].email").doesNotExist()).andExpect(jsonPath("$[0].status").doesNotExist());
+  employees.create(new EmployeeRequest("Hidden","Search","hidden-search@example.com","Outside","Analyst",EmployeeStatus.ACTIVE));
+  mvc.perform(get("/api/v1/self/employees/directory").param("q"," SYNTHETIC OWNER ").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+  mvc.perform(get("/api/v1/self/employees/directory").param("q","Hidden").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  mvc.perform(get("/api/v1/self/employees/directory").param("q","x".repeat(101)).session(session)).andExpect(status().isBadRequest());
   mvc.perform(get("/api/v1/self/employees/directory")).andExpect(status().isUnauthorized());
   mvc.perform(post("/api/v1/self/employees/directory").session(session).with(csrf())).andExpect(status().isForbidden());
   mvc.perform(get("/api/v1/self/employees").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(employee.id()));

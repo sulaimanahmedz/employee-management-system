@@ -1,0 +1,27 @@
+import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {afterEach,expect,it,vi} from 'vitest';
+import ScopedEmployees from '../../../src/features/identity/ScopedEmployees';
+import {api} from '../../../src/lib/api';
+vi.mock('../../../src/lib/api',()=>({api:vi.fn()}));
+afterEach(()=>{cleanup();vi.resetAllMocks();});
+it('applies encoded search explicitly, reports empty matches and clears or retries without stale data',async()=>{
+ const request=vi.mocked(api);render(<ScopedEmployees/>);
+ const input=screen.getByLabelText('Search assigned employees');
+ fireEvent.change(input,{target:{value:'QA & %_'}});expect(request).not.toHaveBeenCalled();
+ request.mockResolvedValueOnce([{id:8,firstName:'Synthetic',lastName:'Person',department:'QA & %_',jobTitle:'Analyst'}]);
+ fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));
+ await screen.findByRole('region',{name:'Employee 8'});
+ expect(request).toHaveBeenLastCalledWith('/api/v1/self/employees/directory?q=QA%20%26%20%25_');
+ expect(screen.getByRole('status').textContent).toContain('Search: QA & %_');
+ fireEvent.change(input,{target:{value:'no match'}});expect(screen.getByRole('status').textContent).toContain('Search: QA & %_');
+ request.mockResolvedValueOnce([]);fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));
+ await waitFor(()=>expect(screen.getByRole('status').textContent).toContain('Matching assigned employees: 0. Search: no match'));
+ expect(screen.getByRole('heading',{name:'My employee access'})).toBeTruthy();expect(screen.queryByRole('region',{name:'Employee 8'})).toBeNull();
+ request.mockRejectedValueOnce(new Error('network'));fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));
+ await screen.findByRole('alert');expect(screen.queryByRole('status')).toBeNull();expect((input as HTMLInputElement).value).toBe('no match');
+ request.mockResolvedValueOnce([]);fireEvent.click(screen.getByRole('button',{name:'View assigned employees'}));
+ await screen.findByRole('status');expect(screen.queryByRole('alert')).toBeNull();
+ request.mockResolvedValueOnce([]);fireEvent.click(screen.getByRole('button',{name:'Clear search'}));
+ await waitFor(()=>expect(screen.getByRole('status').textContent).toContain('All assignments'));
+ expect((input as HTMLInputElement).value).toBe('');expect(request).toHaveBeenLastCalledWith('/api/v1/self/employees/directory?q=');
+});
