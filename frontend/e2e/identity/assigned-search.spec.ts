@@ -8,10 +8,11 @@ test.describe('Assigned employee search',()=>{
   const password=process.env.EMS_E2E_PASSWORD!;const login=`assigned-search-${info.project.name}`;
   const hr=await browser.newContext({baseURL:'http://127.0.0.1:5173'});
   const member=await browser.newContext({baseURL:'http://127.0.0.1:5173',viewport:page.viewportSize()!});
+  const ids:number[]=[];let hrHeaders:Record<string,string>={};
   try {
    const hrPage=await hr.newPage();await signIn(hrPage,'synthetic-hr',password);
    const hcsrf=await(await hr.request.get('/api/v1/auth/csrf')).json();
-   const ids:number[]=[];
+   hrHeaders={[hcsrf.headerName]:hcsrf.token};
    for(const [lastName,department,jobTitle] of [['One','Research%_','Engineer'],['Two','QA','Analyst'],['Outside','Research%_','Engineer']]) {
     const result=await hr.request.post('/api/v1/employees',{headers:{[hcsrf.headerName]:hcsrf.token},data:{firstName:'Synthetic',lastName,email:`${login}-${lastName}@example.com`,department,jobTitle,status:'ACTIVE'}});
     expect(result.status()).toBe(201);ids.push((await result.json()).id);
@@ -40,6 +41,10 @@ test.describe('Assigned employee search',()=>{
    finally {await member.setOffline(false);}
    await expect(search).toHaveValue('QA');await apply.click();await expect(user.getByRole('region',{name:`Employee ${ids[1]}`,exact:true})).toBeVisible();
    expect(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  } finally {await member.close();await hr.close();}
+  } finally {
+   try {
+    for(const id of ids) expect((await hr.request.delete(`/api/v1/employees/${id}`,{headers:hrHeaders})).status()).toBe(204);
+   } finally {await member.close();await hr.close();}
+  }
  });
 });
