@@ -6,7 +6,7 @@ afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 it('sends literal search through the HTTP client and preserves it after server validation errors',async()=>{
  let failed=true;
  const fetcher=vi.fn(async(url:string,options?:RequestInit)=>{
-  expect(options?.credentials).toBe('include');
+  expect(options?.headers).toEqual(expect.objectContaining({'Content-Type':'application/json'}));
   expect(url).toBe('/api/v1/self/employees/directory?q=Research%20%26%20QA');
   if(failed)return Response.json({detail:'Unavailable'},{status:400});
   return Response.json([{id:12,firstName:'Synthetic',lastName:'Search',department:'Research & QA',jobTitle:'Analyst'}]);
