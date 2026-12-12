@@ -14,7 +14,7 @@ test.describe('Account access change confirmation',()=>{
   const member=await browser.newContext({baseURL:'http://127.0.0.1:5173',viewport:page.viewportSize()!});
   try {
    await signIn(page,'synthetic-admin',password);const csrf=await(await page.request.get('/api/v1/auth/csrf')).json();
-   const actor=await(await page.request.get('/api/v1/auth/me')).json();
+   const actor=await(await page.request.get('/api/v1/auth/profile')).json();
    const created=await page.request.post('/api/v1/admin/accounts',{headers:{[csrf.headerName]:csrf.token},data:{login,password,role:'MANAGER'}});expect(created.status()).toBe(201);const account=await created.json();
    const user=await member.newPage();await signIn(user,login,password);
    await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();await expect(page.getByText(`Managing ${login}`)).toBeVisible();
@@ -22,7 +22,7 @@ test.describe('Account access change confirmation',()=>{
    await page.getByLabel('Assigned role').selectOption('EMPLOYEE');await page.getByLabel('Account active').uncheck();
    const deactivation=`Save role EMPLOYEE and deactivated status for ${login} (account ${account.id})`;
    await save(page,false,deactivation);await expect(page.getByLabel('Issued reset token')).toBeVisible();
-   expect(await(await page.request.get(`/api/v1/admin/accounts/${account.id}`)).json()).toMatchObject({role:'MANAGER',enabled:true});expect((await member.request.get('/api/v1/auth/me')).status()).toBe(200);
+   expect(await(await page.request.get(`/api/v1/admin/accounts/${account.id}`)).json()).toMatchObject({role:'MANAGER',enabled:true});expect((await member.request.get('/api/v1/auth/profile')).status()).toBe(200);
    await page.context().setOffline(true);
    try {await save(page,true,deactivation);await expect(page.getByRole('status')).toContainText('Account operation failed');await expect(page.getByLabel('Issued reset token')).toHaveCount(0);}
    finally {await page.context().setOffline(false);}
@@ -30,9 +30,9 @@ test.describe('Account access change confirmation',()=>{
    await save(page,true,deactivation);await expect(page.getByRole('status')).toContainText('Account access saved.');
    expect(await(await page.request.get(`/api/v1/admin/accounts/${account.id}`)).json()).toMatchObject({role:'EMPLOYEE',enabled:false});
    await user.getByRole('button',{name:'View my account'}).click();await expect(user.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
-   expect((await page.request.get('/api/v1/auth/me')).status()).toBe(200);
+   expect((await page.request.get('/api/v1/auth/profile')).status()).toBe(200);
    await page.getByLabel('Account active').check();await save(page,true,`Save role EMPLOYEE and active status for ${login} (account ${account.id})`);await expect(page.getByRole('status')).toContainText('Account access saved.');
-   await signIn(user,login,password);expect(await(await member.request.get('/api/v1/auth/me')).json()).toMatchObject({login,role:'EMPLOYEE'});
+   await signIn(user,login,password);expect(await(await member.request.get('/api/v1/auth/profile')).json()).toMatchObject({login,role:'EMPLOYEE'});
    const audit=await(await page.request.get(`/api/v1/admin/audit?action=ACCOUNT_ACCESS_CHANGED&subjectId=${account.id}`)).json();expect(audit).toHaveLength(2);
    for(const event of audit)expect(event).toMatchObject({actorId:actor.id,subjectId:account.id,action:'ACCOUNT_ACCESS_CHANGED'});
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
