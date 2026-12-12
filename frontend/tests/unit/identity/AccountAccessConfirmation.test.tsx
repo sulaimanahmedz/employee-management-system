@@ -1,0 +1,25 @@
+import {act,cleanup,render,screen} from '@testing-library/react';
+import {afterEach,expect,it,vi} from 'vitest';
+import userEvent from '@testing-library/user-event';
+import AccountManagement from '../../../src/features/identity/AccountManagement';
+import {api} from '../../../src/lib/api';
+vi.mock('../../../src/lib/api',()=>({api:vi.fn()}));
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.resetAllMocks();});
+it('reviews the loaded target and proposed access, preserves cancellation and retries confirmed failures',async()=>{
+ const request=vi.mocked(api);const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+ render(<AccountManagement/>);const user=userEvent.setup();
+ request.mockResolvedValueOnce({id:7,login:'synthetic-target',role:'MANAGER',enabled:true}).mockResolvedValueOnce({employeeId:null,teamEmployeeIds:[12]});
+ await user.type(screen.getByLabelText('Account to manage'),'7');await user.click(screen.getByRole('button',{name:'Load account'}));await screen.findByText('Managing synthetic-target');
+ request.mockResolvedValueOnce({token:'synthetic-ticket',expiresAt:'2026-12-10T00:00:00Z'});await user.click(screen.getByRole('button',{name:'Issue reset token'}));await screen.findByLabelText('Issued reset token');
+ await user.selectOptions(screen.getByLabelText('Assigned role'),'EMPLOYEE');await user.click(screen.getByLabelText('Account active'));request.mockClear();
+ await user.click(screen.getByRole('button',{name:'Save account access'}));expect(request).not.toHaveBeenCalled();expect(screen.getByLabelText('Issued reset token')).toBeTruthy();
+ expect(confirm).toHaveBeenLastCalledWith('Save role EMPLOYEE and deactivated status for synthetic-target (account 7)? Existing sessions will be revoked and issued reset tokens cancelled. Non-manager roles lose team assignments.');
+ let reject!:(e:Error)=>void;request.mockReturnValueOnce(new Promise((_,no)=>{reject=no;}));await user.click(screen.getByRole('button',{name:'Save account access'}));
+ expect((screen.getByRole('button',{name:'Save account access'}) as HTMLButtonElement).disabled).toBe(true);expect((screen.getByLabelText('Account to manage') as HTMLInputElement).disabled).toBe(true);expect(screen.queryByLabelText('Issued reset token')).toBeNull();
+ await act(async()=>reject(new Error('network')));await screen.findByText(/Account operation failed/);
+ expect((screen.getByLabelText('Assigned role') as HTMLSelectElement).value).toBe('EMPLOYEE');expect((screen.getByLabelText('Account active') as HTMLInputElement).checked).toBe(false);
+ request.mockResolvedValueOnce(undefined);await user.click(screen.getByRole('button',{name:'Save account access'}));await screen.findByText('Account access saved. Existing sessions are revoked.');
+ expect(request).toHaveBeenLastCalledWith('/api/v1/admin/accounts/7',{method:'PUT',body:JSON.stringify({role:'EMPLOYEE',enabled:false})});
+ await user.click(screen.getByLabelText('Account active'));request.mockResolvedValueOnce(undefined);await user.click(screen.getByRole('button',{name:'Save account access'}));
+ expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('role EMPLOYEE and active status for synthetic-target (account 7)'));
+});

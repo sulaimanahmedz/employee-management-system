@@ -10,7 +10,7 @@ vi.mock('../../../src/lib/api',()=>({api:vi.fn(),setCsrfToken:vi.fn()}));
 vi.mock('../../../src/features/identity/sessionEvents',()=>({announceSignOut:vi.fn()}));
 const request=vi.mocked(api);
 const fill=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
-beforeEach(()=>vi.resetAllMocks());afterEach(cleanup);
+beforeEach(()=>{vi.resetAllMocks();vi.spyOn(window,'confirm').mockReturnValue(true);});afterEach(()=>{cleanup();vi.restoreAllMocks();});
 describe('Account lifecycle forms',()=>{
  it('changes password, clears secrets and broadcasts sign-out; failure is retryable',async()=>{
   render(<AccountSecurity/>);request.mockRejectedValueOnce(new Error('rejected'));
