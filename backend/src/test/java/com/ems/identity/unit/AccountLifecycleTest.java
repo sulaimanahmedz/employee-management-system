@@ -108,4 +108,14 @@ class AccountLifecycleTest {
         verify(audit).record(SecurityEvent.Action.RESET_CANCELLED,1L,2L);
         assertEquals(404,assertThrows(ResponseStatusException.class,()->service.cancelReset(1L,3L)).getStatusCode().value());verifyNoMoreInteractions(audit);
     }
+    @Test void savingUnchangedAccessStillRevokesOnlyTheTargetAndCancelsRecovery() {
+        var actor=account(1,AccountRole.ADMIN);var target=account(2,AccountRole.MANAGER);
+        target.linkEmployee(12L);target.issueReset("digest",now.plusSeconds(900));
+        long version=target.getSecurityVersion();when(accounts.lockAll()).thenReturn(List.of(actor,target));
+        var result=service.changeAccess(1L,2L,AccountRole.MANAGER,true);
+        assertEquals(AccountRole.MANAGER,result.role());assertTrue(result.enabled());
+        assertEquals(version+1,target.getSecurityVersion());assertNull(target.getResetDigest());assertNull(target.getResetExpiresAt());
+        assertEquals(12L,target.getEmployeeId());assertEquals("old-hash",target.getPasswordHash());assertEquals(0,actor.getSecurityVersion());
+        verifyNoInteractions(teams);verify(audit).record(SecurityEvent.Action.ACCOUNT_ACCESS_CHANGED,1L,2L);
+    }
 }

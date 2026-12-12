@@ -30,14 +30,14 @@ test.describe('Administrative account status review',()=>{
   const row=directory.getByRole('listitem').filter({hasText:login});await expect(row).toContainText('— Active');
   await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();
   await expect(page.getByText(`Managing ${login}`)).toBeVisible();
-  await page.getByLabel('Account active').uncheck();await page.getByRole('button',{name:'Save account access'}).click();
+  await page.getByLabel('Account active').uncheck();page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Save account access'}).click();
   await expect(page.getByRole('status')).toContainText('Account access saved.');
   await findAccount();await expect(row).toContainText('— Deactivated');
   await context.setOffline(true);
   try {await directory.getByRole('button',{name:'View accounts'}).click();await expect(directory.getByRole('alert')).toBeVisible();await expect(directory.getByRole('listitem')).toHaveCount(0);}
   finally {await context.setOffline(false);}
   await findAccount();await expect(row).toContainText('— Deactivated');
-  await page.getByLabel('Account active').check();await page.getByRole('button',{name:'Save account access'}).click();
+  await page.getByLabel('Account active').check();page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Save account access'}).click();
   await expect(page.getByRole('status')).toContainText('Account access saved.');
   await findAccount();await expect(row).toContainText('— Active');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();

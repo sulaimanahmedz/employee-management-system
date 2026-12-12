@@ -20,7 +20,7 @@ test.describe('Account lifecycle and session revocation',()=>{
    await user.getByLabel('Reset token',{exact:true}).fill(token);await user.getByLabel('Replacement password').fill(password+'reset');await user.getByRole('button',{name:'Reset password',exact:true}).click();await expect(user.getByRole('status')).toContainText('Password reset.');
    await user.getByLabel('Reset token',{exact:true}).fill(token);await user.getByLabel('Replacement password').fill(password+'reset');await user.getByRole('button',{name:'Reset password',exact:true}).click();await expect(user.getByRole('status')).toContainText('Unable to reset');
    await signIn(user,login,password+'reset');
-   await page.getByLabel('Account active').uncheck();await page.getByRole('button',{name:'Save account access'}).click();await expect(page.getByRole('status')).toContainText('Account access saved.');
+   await page.getByLabel('Account active').uncheck();page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Save account access'}).click();await expect(page.getByRole('status')).toContainText('Account access saved.');
    await user.getByRole('button',{name:'View my account'}).click();await expect(user.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
    await user.getByLabel('Login',{exact:true}).fill(login);await user.getByLabel('Password',{exact:true}).fill(password+'reset');await user.getByRole('button',{name:'Sign in',exact:true}).click();await expect(user.getByRole('alert')).toContainText('Unable to sign in');
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
