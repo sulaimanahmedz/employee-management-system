@@ -1,0 +1,26 @@
+import {act,cleanup,render,screen} from '@testing-library/react';
+import {afterEach,expect,it,vi} from 'vitest';
+import userEvent from '@testing-library/user-event';
+import AccountManagement from '../../../src/features/identity/AccountManagement';
+import {api} from '../../../src/lib/api';
+vi.mock('../../../src/lib/api',()=>({api:vi.fn()}));
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.resetAllMocks();});
+it('confirms complete scope, preserves cancelled drafts and tokens, and retries confirmed failures',async()=>{
+ const request=vi.mocked(api);const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+ render(<AccountManagement/>);const user=userEvent.setup();
+ request.mockResolvedValueOnce({id:7,login:'scope-target',role:'MANAGER',enabled:true}).mockResolvedValueOnce({employeeId:12,teamEmployeeIds:[13]});
+ await user.type(screen.getByLabelText('Account to manage'),'7');await user.click(screen.getByRole('button',{name:'Load account'}));await screen.findByText('Managing scope-target');
+ request.mockResolvedValueOnce({token:'synthetic-ticket',expiresAt:'2026-12-13T00:00:00Z'});await user.click(screen.getByRole('button',{name:'Issue reset token'}));await screen.findByLabelText('Issued reset token');
+ await user.clear(screen.getByLabelText('Linked employee ID'));await user.type(screen.getByLabelText('Linked employee ID'),'14');await user.clear(screen.getByLabelText('Team employee IDs'));await user.type(screen.getByLabelText('Team employee IDs'),'15,16');request.mockClear();
+ const save=screen.getByRole('button',{name:'Save employee scope'});await user.click(save);expect(request).not.toHaveBeenCalled();expect((screen.getByLabelText('Issued reset token') as HTMLInputElement).value).toBe('synthetic-ticket');
+ expect(confirm).toHaveBeenLastCalledWith('Replace employee scope for scope-target (account 7)? Linked employee: 14. Team employee IDs: 15,16. Existing sessions will be revoked and issued reset tokens cancelled.');
+ let reject!:(e:Error)=>void;request.mockReturnValueOnce(new Promise((_,no)=>{reject=no;}));await user.click(save);
+ expect((save as HTMLButtonElement).disabled).toBe(true);expect((screen.getByLabelText('Team employee IDs') as HTMLInputElement).disabled).toBe(true);expect(screen.queryByLabelText('Issued reset token')).toBeNull();
+ await act(async()=>reject(new Error('network')));await screen.findByText(/Account operation failed/);
+ expect((screen.getByLabelText('Linked employee ID') as HTMLInputElement).value).toBe('14');expect((screen.getByLabelText('Team employee IDs') as HTMLInputElement).value).toBe('15,16');
+ request.mockResolvedValueOnce(undefined);await user.click(save);await screen.findByText('Employee scope saved. Existing sessions are revoked.');
+ expect(request).toHaveBeenLastCalledWith('/api/v1/admin/accounts/7/scope',{method:'PUT',body:JSON.stringify({employeeId:14,teamEmployeeIds:[15,16]})});
+ await user.clear(screen.getByLabelText('Linked employee ID'));await user.clear(screen.getByLabelText('Team employee IDs'));request.mockResolvedValueOnce(undefined);await user.click(save);
+ expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('Linked employee: none. Team employee IDs: none.'));
+ expect(request).toHaveBeenLastCalledWith('/api/v1/admin/accounts/7/scope',{method:'PUT',body:JSON.stringify({employeeId:null,teamEmployeeIds:[]})});
+});

@@ -42,7 +42,7 @@ test.describe('Account lifecycle and session revocation',()=>{
    const user=await member.newPage();await signIn(user,login,password);await user.getByRole('button',{name:'View assigned employees'}).click();await expect(user.getByRole('heading',{name:'Access denied'})).toBeVisible();
    expect((await member.request.get(`/api/v1/self/employees/${employee.id}`)).status()).toBe(403);
    await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();await expect(page.getByText(`Managing ${login}`)).toBeVisible();
-   await page.getByLabel('Team employee IDs').fill(String(employee.id));await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('Employee scope saved.');
+   await page.getByLabel('Team employee IDs').fill(String(employee.id));page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('Employee scope saved.');
    await user.getByRole('button',{name:'View assigned employees'}).click();await expect(user.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();await signIn(user,login,password);
    await user.getByRole('button',{name:'View assigned employees'}).click();
    await expect(user.getByRole('region',{name:`Employee ${employee.id}`,exact:true})).toContainText('Synthetic Scoped');
@@ -57,7 +57,7 @@ test.describe('Account lifecycle and session revocation',()=>{
    await user.getByRole('button',{name:`View employee ${employee.id}`,exact:true}).click();await expect(user.getByRole('heading',{name:'Synthetic Scoped'})).toBeVisible();
    expect((await member.request.get('/api/v1/self/employees/999999')).status()).toBe(403);expect((await member.request.get(`/api/v1/employees/${employee.id}/documents`)).status()).toBe(403);
    expect(await user.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-   await page.getByLabel('Team employee IDs').fill('');await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('Employee scope saved.');
+   await page.getByLabel('Team employee IDs').fill('');page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('Employee scope saved.');
    await user.getByRole('button',{name:`View employee ${employee.id}`,exact:true}).click();await expect(user.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();await signIn(user,login,password);
    await user.getByRole('button',{name:'View assigned employees'}).click();await expect(user.getByRole('heading',{name:'Access denied'})).toBeVisible();
   }finally{await member.close();await hr.close();}
