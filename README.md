@@ -141,7 +141,7 @@ Each employee profile includes a document register for names (1–150 characters
 
 `GET` and `POST /api/v1/employees/{employeeId}/documents` list/create metadata; `GET` and `DELETE /api/v1/employees/{employeeId}/documents/{documentId}` retrieve/remove one entry. Missing employees or a document belonging to another employee return 404. Invalid metadata returns 400. No dependencies were added.
 
-Development now uses `feature/<short-name>` branches. Each completed feature is compiled and validated before its PR is merged into main; this replaces the earlier weekly-only validation policy. GitHub Actions remains manual-only.
+Development follows the [branching and versioning strategy](docs/branching-strategy.md): validated `feature/vX.Y.0-<short-name>` branches merge into the monthly `release/vX.Y.0` branch, and the repository owner merges that release into main at month end. GitHub Actions remains manual-only.
 
 ## Employment history
 
