@@ -106,7 +106,7 @@ npm run build
 ```bash
 cd backend
 mvn verify
-java -jar target/employee-management-api-0.1.0-SNAPSHOT.jar
+java -jar target/employee-management-api-*.jar
 ```
 
 Backend test source covers the employee lifecycle, full profile updates, invalid input, duplicate-email rollback, retaining an employee's own email, missing profiles and health. GitHub Actions provides these checks through manual dispatch only. Commits and pull requests do not trigger builds; dependency downloads and application validation now run after each completed feature before merge.
