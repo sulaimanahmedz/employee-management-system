@@ -9,7 +9,7 @@ async function save(page:Page,accept:boolean,expected:string) {
  if(accept)await dialog.accept();else await dialog.dismiss();await click;
 }
 test.describe('Confirm employee scope replacement',()=>{
- test('cancels, rejects missing assignments, retries grants and removes all scope with session revocation',async({page,browser},info)=>{
+ test('validates exact IDs, cancels, rejects missing assignments, retries grants and removes all scope with session revocation',async({page,browser},info)=>{
   const password=process.env.EMS_E2E_PASSWORD!;const login=`scope-confirm-${info.project.name}`;
   const hr=await browser.newContext({baseURL:'http://127.0.0.1:5173'});const member=await browser.newContext({baseURL:'http://127.0.0.1:5173',viewport:page.viewportSize()!});
   const ids:number[]=[];let hrHeaders:Record<string,string>={};
@@ -24,6 +24,10 @@ test.describe('Confirm employee scope replacement',()=>{
    const user=await member.newPage();await signIn(user,login,password);
    await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();await expect(page.getByText(`Managing ${login}`)).toBeVisible();
    await page.getByRole('button',{name:'Issue reset token'}).click();await expect(page.getByLabel('Issued reset token')).toHaveValue(/^[0-9a-f]{64}$/);
+   let scopeWrites=0;page.on('request',request=>{if(request.method()==='PUT'&&request.url().endsWith(`/accounts/${account.id}/scope`))scopeWrites++;});
+   await page.getByLabel('Linked employee ID').fill('9007199254740993');await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('Employee IDs must be positive decimal');await expect(page.getByLabel('Linked employee ID')).toHaveValue('9007199254740993');await expect(page.getByLabel('Issued reset token')).toBeVisible();expect(scopeWrites).toBe(0);
+   await page.getByLabel('Linked employee ID').fill('');await page.getByLabel('Team employee IDs').fill(`${ids[0]},,${ids[1]}`);await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('do not leave empty entries');expect(scopeWrites).toBe(0);
+   await page.getByLabel('Team employee IDs').fill(Array(101).fill(String(ids[0])).join(','));await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('at most 100');expect(scopeWrites).toBe(0);
    await page.getByLabel('Linked employee ID').fill(String(ids[0]));await page.getByLabel('Team employee IDs').fill(String(ids[1]));
    const target=`Replace employee scope for ${login} (account ${account.id})? Linked employee: ${ids[0]}. Team employee IDs: ${ids[1]}.`;
    await save(page,false,target);await expect(page.getByLabel('Issued reset token')).toBeVisible();
