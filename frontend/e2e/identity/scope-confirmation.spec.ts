@@ -23,7 +23,7 @@ test.describe('Confirm employee scope replacement',()=>{
    const created=await page.request.post('/api/v1/admin/accounts',{headers:{[csrf.headerName]:csrf.token},data:{login,password,role:'MANAGER'}});expect(created.status()).toBe(201);const account=await created.json();
    const user=await member.newPage();await signIn(user,login,password);
    await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();await expect(page.getByText(`Managing ${login}`)).toBeVisible();
-   await page.getByRole('button',{name:'Issue reset token'}).click();await expect(page.getByLabel('Issued reset token')).toHaveValue(/^[0-9a-f]{64}$/);
+   page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Issue reset token'}).click();await expect(page.getByLabel('Issued reset token')).toHaveValue(/^[0-9a-f]{64}$/);
    let scopeWrites=0;page.on('request',request=>{if(request.method()==='PUT'&&request.url().endsWith(`/accounts/${account.id}/scope`))scopeWrites++;});
    await page.getByLabel('Linked employee ID').fill('9007199254740993');await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('Employee IDs must be positive decimal');await expect(page.getByLabel('Linked employee ID')).toHaveValue('9007199254740993');await expect(page.getByLabel('Issued reset token')).toBeVisible();expect(scopeWrites).toBe(0);
    await page.getByLabel('Linked employee ID').fill('');await page.getByLabel('Team employee IDs').fill(`${ids[0]},,${ids[1]}`);await page.getByRole('button',{name:'Save employee scope'}).click();await expect(page.getByRole('status')).toContainText('do not leave empty entries');expect(scopeWrites).toBe(0);
