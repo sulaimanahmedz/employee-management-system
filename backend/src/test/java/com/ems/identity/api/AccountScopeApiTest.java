@@ -17,6 +17,17 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @AutoConfigureMockMvc
 class AccountScopeApiTest {
  @Autowired MockMvc mvc;@Autowired ApplicationContext context;@Autowired AccountService accounts;@Autowired EmployeeService employees;
+ @Test void invalidScopeBodiesLeavePersistedAssignmentsUnchanged() throws Exception {
+  var owner=accounts.provision("invalid-scope-owner","Synthetic account password!",AccountRole.MANAGER);
+  var employee=employees.create(new EmployeeRequest("Synthetic","Validation","scope-validation@example.com","QA","Analyst",EmployeeStatus.ACTIVE));
+  var admin=IdentityFixture.role(context,"ADMIN");String path="/api/v1/admin/accounts/"+owner.id()+"/scope";
+  mvc.perform(put(path).with(admin).with(csrf()).contentType("application/json").content("{\"employeeId\":"+employee.id()+",\"teamEmployeeIds\":["+employee.id()+"]}")).andExpect(status().isOk());
+  String many=java.util.stream.IntStream.range(0,101).mapToObj(i->employee.id().toString()).collect(java.util.stream.Collectors.joining(","));
+  for(String invalid:new String[]{"{\"employeeId\":0,\"teamEmployeeIds\":[]}","{\"employeeId\":null,\"teamEmployeeIds\":[null]}","{\"employeeId\":null,\"teamEmployeeIds\":["+many+"]}"}) {
+   mvc.perform(put(path).with(admin).with(csrf()).contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
+   mvc.perform(get(path).with(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.employeeId").value(employee.id())).andExpect(jsonPath("$.teamEmployeeIds[0]").value(employee.id())).andExpect(jsonPath("$.teamEmployeeIds.length()").value(1));
+  }
+ }
  @Test void allRolesHaveOnlyTheirAssignedHttpAccessAndCannotEscalate() throws Exception {
   var owner=accounts.provision("scope-owner","Synthetic account password!",AccountRole.EMPLOYEE);
   var employee=employees.create(new EmployeeRequest("Synthetic","Owner","scope-api@example.com","QA","Analyst",EmployeeStatus.ACTIVE));
