@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 process.env.EMS_E2E_PASSWORD ??= randomBytes(24).toString('hex');
 import { defineConfig } from '@playwright/test';
+
+// The jar name follows the backend version, which changes with every monthly release.
+const backendVersion = /<artifactId>employee-management-api<\/artifactId><version>([^<]+)<\/version>/
+  .exec(readFileSync(new URL('../backend/pom.xml', import.meta.url), 'utf8'))![1];
 
 export default defineConfig({
   globalSetup: './e2e/support/auth-setup.ts',
@@ -16,7 +21,7 @@ export default defineConfig({
   use: { baseURL: 'http://127.0.0.1:5173', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: [
     {
-      command: 'java -jar ../backend/target/employee-management-api-0.1.0-SNAPSHOT.jar',
+      command: `java -jar ../backend/target/employee-management-api-${backendVersion}.jar`,
       url: 'http://127.0.0.1:8080/actuator/health',
       env: { DB_URL: 'jdbc:h2:mem:playwright;DB_CLOSE_DELAY=-1', PORT: '8080', SESSION_COOKIE_SECURE: 'false', EMS_BOOTSTRAP_LOGIN: 'synthetic-admin', EMS_BOOTSTRAP_PASSWORD: process.env.EMS_E2E_PASSWORD! },
       reuseExistingServer: false,

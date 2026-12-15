@@ -106,7 +106,7 @@ npm run build
 ```bash
 cd backend
 mvn verify
-java -jar target/employee-management-api-0.1.0-SNAPSHOT.jar
+java -jar target/employee-management-api-*.jar
 ```
 
 Backend test source covers the employee lifecycle, full profile updates, invalid input, duplicate-email rollback, retaining an employee's own email, missing profiles and health. GitHub Actions provides these checks through manual dispatch only. Commits and pull requests do not trigger builds; dependency downloads and application validation now run after each completed feature before merge.
@@ -141,7 +141,7 @@ Each employee profile includes a document register for names (1–150 characters
 
 `GET` and `POST /api/v1/employees/{employeeId}/documents` list/create metadata; `GET` and `DELETE /api/v1/employees/{employeeId}/documents/{documentId}` retrieve/remove one entry. Missing employees or a document belonging to another employee return 404. Invalid metadata returns 400. No dependencies were added.
 
-Development now uses `feature/<short-name>` branches. Each completed feature is compiled and validated before its PR is merged into main; this replaces the earlier weekly-only validation policy. GitHub Actions remains manual-only.
+Development follows the [branching and versioning strategy](docs/branching-strategy.md): validated `feature/vX.Y.0-<short-name>` branches merge into the monthly `release/vX.Y.0` branch, and the repository owner merges that release into main at month end. GitHub Actions remains manual-only.
 
 ## Employment history
 
@@ -458,3 +458,9 @@ This is a browser confirmation step, not a replacement for server authorization.
 ADMIN now reviews the loaded account login/ID, linked employee and complete team-ID draft before **Save employee scope**. Blank fields remove assignments. Saving replaces the entire scope and revokes sessions/cancels reset tokens even when values are unchanged; team grants require the persisted MANAGER role, not an unsaved role selection. Cancellation sends no mutation and preserves the draft and displayed token. Confirmed attempts clear the displayed token, disable controls while pending and retain drafts for correction/retry on failure.
 
 The existing ADMIN/CSRF endpoint remains authoritative: employee existence, unique account linkage, manager-only teams, ordered locking, version revocation and atomic LINK_CHANGED/TEAM_CHANGED audits are unchanged. No backend production, schema, permission or dependency change. Tests cover unchanged-scope revocation, rollback when the second audit fails, cancellation, invalid assignments, retry, granted-profile access and removal across responsive real-backend browser suites. Exact validation/coverage and merge evidence belong in the PR. MFA/SSO, production migrations and operational readiness remain outstanding.
+
+
+## December 14 — Validate scope IDs before confirmation
+Employee scope drafts now accept only positive decimal whole-number IDs that JavaScript can represent exactly (maximum 9007199254740991). The linked ID remains text while editing so large values cannot be rounded by the form. Surrounding whitespace and leading zeroes are accepted and normalized for the request; blank fields still remove assignments. Teams accept at most 100 comma-separated entries; empty entries, decimals, exponents, signs, hexadecimal and unsafe integers are rejected before confirmation or HTTP mutation. Duplicates remain subject to server deduplication and count toward the 100-entry request limit.
+
+Validation retains the draft and any displayed recovery token. A corrected draft still requires confirmation. This browser restriction prevents lossy numeric conversion; it does not change the backend Long ID contract, authorization, employee existence/unique-link checks, locks or audit transactions. Backend validation remains authoritative for direct API clients. Larger database IDs require a future string-safe API/UI contract rather than rounding them. Identity unit/API/frontend integration and real-backend browser tests cover boundaries, unchanged state after rejection and corrected saves. No dependency/schema changes or relaxed gates; enterprise readiness work remains outstanding.

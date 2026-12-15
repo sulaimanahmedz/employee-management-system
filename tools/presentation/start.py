@@ -1,5 +1,6 @@
 """Start an isolated presentation, seed with Java Faker, then expose the UI locally."""
 import os
+import re
 import json
 import secrets
 from auth import sign_in, BASE
@@ -13,6 +14,9 @@ import urllib.request
 root = Path(__file__).resolve().parents[2]
 here = Path(__file__).resolve().parent
 classpath = (here / 'target/classpath.txt').read_text().strip()
+# The jar name follows the backend version, which changes with every monthly release.
+backend_version = re.search(r'<artifactId>employee-management-api</artifactId><version>([^<]+)</version>',
+                            (root / 'backend/pom.xml').read_text()).group(1)
 processes = []
 login = os.environ.get('PRESENTATION_LOGIN')
 password = os.environ.get('PRESENTATION_PASSWORD')
@@ -27,7 +31,7 @@ for port in (8080, 5173):
         probe.bind(('127.0.0.1', port))  # Refuse to reuse an existing application.
 try:
     processes.append(subprocess.Popen(
-        ['java', '-jar', 'target/employee-management-api-0.1.0-SNAPSHOT.jar',
+        ['java', '-jar', f'target/employee-management-api-{backend_version}.jar',
          '--server.address=127.0.0.1', '--spring.jpa.hibernate.ddl-auto=create-drop'],
         cwd=root / 'backend', start_new_session=True,
         env=dict(os.environ, DB_URL='jdbc:h2:mem:presentation;DB_CLOSE_DELAY=-1', PORT='8080', DB_USERNAME='sa', DB_PASSWORD='', SESSION_COOKIE_SECURE='false', EMS_BOOTSTRAP_LOGIN=admin_login, EMS_BOOTSTRAP_PASSWORD=admin_password)))

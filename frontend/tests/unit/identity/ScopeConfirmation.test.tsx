@@ -12,7 +12,10 @@ it('confirms complete scope, preserves cancelled drafts and tokens, and retries 
  await user.type(screen.getByLabelText('Account to manage'),'7');await user.click(screen.getByRole('button',{name:'Load account'}));await screen.findByText('Managing scope-target');
  request.mockResolvedValueOnce({token:'synthetic-ticket',expiresAt:'2026-12-13T00:00:00Z'});await user.click(screen.getByRole('button',{name:'Issue reset token'}));await screen.findByLabelText('Issued reset token');
  await user.clear(screen.getByLabelText('Linked employee ID'));await user.type(screen.getByLabelText('Linked employee ID'),'14');await user.clear(screen.getByLabelText('Team employee IDs'));await user.type(screen.getByLabelText('Team employee IDs'),'15,16');request.mockClear();
- const save=screen.getByRole('button',{name:'Save employee scope'});await user.click(save);expect(request).not.toHaveBeenCalled();expect((screen.getByLabelText('Issued reset token') as HTMLInputElement).value).toBe('synthetic-ticket');
+ const save=screen.getByRole('button',{name:'Save employee scope'});
+ await user.clear(screen.getByLabelText('Team employee IDs'));await user.type(screen.getByLabelText('Team employee IDs'),'15,,16');await user.click(save);
+ await screen.findByText(/do not leave empty entries/);expect(confirm).not.toHaveBeenCalled();expect(request).not.toHaveBeenCalled();expect((screen.getByLabelText('Issued reset token') as HTMLInputElement).value).toBe('synthetic-ticket');
+ await user.clear(screen.getByLabelText('Team employee IDs'));await user.type(screen.getByLabelText('Team employee IDs'),'15,16');await user.click(save);expect(request).not.toHaveBeenCalled();expect((screen.getByLabelText('Issued reset token') as HTMLInputElement).value).toBe('synthetic-ticket');
  expect(confirm).toHaveBeenLastCalledWith('Replace employee scope for scope-target (account 7)? Linked employee: 14. Team employee IDs: 15,16. Existing sessions will be revoked and issued reset tokens cancelled.');
  let reject!:(e:Error)=>void;request.mockReturnValueOnce(new Promise((_,no)=>{reject=no;}));await user.click(save);
  expect((save as HTMLButtonElement).disabled).toBe(true);expect((screen.getByLabelText('Team employee IDs') as HTMLInputElement).disabled).toBe(true);expect(screen.queryByLabelText('Issued reset token')).toBeNull();
