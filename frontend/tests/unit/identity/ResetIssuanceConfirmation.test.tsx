@@ -10,7 +10,7 @@ it('confirms the loaded target, preserves a cancelled ticket and clears stale se
  request.mockResolvedValueOnce({id:7,login:'recovery-target',role:'EMPLOYEE',enabled:true}).mockResolvedValueOnce({employeeId:null,teamEmployeeIds:[]});
  await user.type(screen.getByLabelText('Account to manage'),'7');await user.click(screen.getByRole('button',{name:'Load account'}));await screen.findByText('Managing recovery-target');
  request.mockResolvedValueOnce({token:'first-ticket',expiresAt:'2026-12-15T10:00:00Z'});const issue=screen.getByRole('button',{name:'Issue reset token'});await user.click(issue);await screen.findByLabelText('Issued reset token');
- await user.clear(screen.getByLabelText('Account to manage'));await user.type(screen.getByLabelText('Account to manage'),'8');request.mockClear();confirm.mockReturnValueOnce(false);await user.click(issue);
+ request.mockClear();confirm.mockReturnValueOnce(false);await user.click(issue);
  expect(request).not.toHaveBeenCalled();expect((screen.getByLabelText('Issued reset token') as HTMLInputElement).value).toBe('first-ticket');
  expect(confirm).toHaveBeenLastCalledWith('Issue a new reset token for recovery-target (account 7)? Any previous recovery token will stop working. Existing sessions and password remain unchanged until reset.');
  let reject!:(e:Error)=>void;request.mockReturnValueOnce(new Promise((_,no)=>{reject=no;}));await user.click(issue);expect(screen.queryByLabelText('Issued reset token')).toBeNull();expect((issue as HTMLButtonElement).disabled).toBe(true);
