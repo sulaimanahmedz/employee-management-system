@@ -15,7 +15,7 @@ test.describe('Account lifecycle and session revocation',()=>{
    await user.getByLabel('Current password',{exact:true}).fill(password);await user.getByLabel('New password',{exact:true}).fill(password+'new');await user.getByRole('button',{name:'Change password',exact:true}).click();await expect(user.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
    await signIn(user,login,password+'new');
    await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();await expect(page.getByText(`Managing ${login}`)).toBeVisible();
-   await page.getByRole('button',{name:'Issue reset token'}).click();const token=await page.getByLabel('Issued reset token').inputValue();expect(token).toHaveLength(64);
+   page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Issue reset token'}).click();const token=await page.getByLabel('Issued reset token').inputValue();expect(token).toHaveLength(64);
    await user.getByRole('button',{name:'Sign out',exact:true}).click();
    await user.getByLabel('Reset token',{exact:true}).fill(token);await user.getByLabel('Replacement password').fill(password+'reset');await user.getByRole('button',{name:'Reset password',exact:true}).click();await expect(user.getByRole('status')).toContainText('Password reset.');
    await user.getByLabel('Reset token',{exact:true}).fill(token);await user.getByLabel('Replacement password').fill(password+'reset');await user.getByRole('button',{name:'Reset password',exact:true}).click();await expect(user.getByRole('status')).toContainText('Unable to reset');
