@@ -1,0 +1,20 @@
+import {act,cleanup,render,screen} from '@testing-library/react';
+import {afterEach,expect,it,vi} from 'vitest';
+import userEvent from '@testing-library/user-event';
+import AccountManagement from '../../../src/features/identity/AccountManagement';
+import {api} from '../../../src/lib/api';
+vi.mock('../../../src/lib/api',()=>({api:vi.fn()}));
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.resetAllMocks();});
+it('confirms the loaded target, preserves a cancelled ticket and clears stale secrets on failed replacement before retry',async()=>{
+ const request=vi.mocked(api);const confirm=vi.spyOn(window,'confirm').mockReturnValue(true);const user=userEvent.setup();render(<AccountManagement/>);
+ request.mockResolvedValueOnce({id:7,login:'recovery-target',role:'EMPLOYEE',enabled:true}).mockResolvedValueOnce({employeeId:null,teamEmployeeIds:[]});
+ await user.type(screen.getByLabelText('Account to manage'),'7');await user.click(screen.getByRole('button',{name:'Load account'}));await screen.findByText('Managing recovery-target');
+ request.mockResolvedValueOnce({token:'first-ticket',expiresAt:'2026-12-15T10:00:00Z'});const issue=screen.getByRole('button',{name:'Issue reset token'});await user.click(issue);await screen.findByLabelText('Issued reset token');
+ request.mockClear();confirm.mockReturnValueOnce(false);await user.click(issue);
+ expect(request).not.toHaveBeenCalled();expect((screen.getByLabelText('Issued reset token') as HTMLInputElement).value).toBe('first-ticket');
+ expect(confirm).toHaveBeenLastCalledWith('Issue a new reset token for recovery-target (account 7)? Any previous recovery token will stop working. Existing sessions and password remain unchanged until reset.');
+ let reject!:(e:Error)=>void;request.mockReturnValueOnce(new Promise((_,no)=>{reject=no;}));await user.click(issue);expect(screen.queryByLabelText('Issued reset token')).toBeNull();expect((issue as HTMLButtonElement).disabled).toBe(true);
+ await act(async()=>reject(new Error('offline')));await screen.findByText(/Account operation failed/);
+ request.mockResolvedValueOnce({token:'replacement-ticket',expiresAt:'2026-12-15T10:15:00Z'});await user.click(issue);await screen.findByLabelText('Issued reset token');
+ expect(request).toHaveBeenLastCalledWith('/api/v1/admin/accounts/7/reset',{method:'POST'});expect((screen.getByLabelText('Issued reset token') as HTMLInputElement).value).toBe('replacement-ticket');
+});

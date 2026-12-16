@@ -18,7 +18,7 @@ test.describe('Account access change confirmation',()=>{
    const created=await page.request.post('/api/v1/admin/accounts',{headers:{[csrf.headerName]:csrf.token},data:{login,password,role:'MANAGER'}});expect(created.status()).toBe(201);const account=await created.json();
    const user=await member.newPage();await signIn(user,login,password);
    await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();await expect(page.getByText(`Managing ${login}`)).toBeVisible();
-   await page.getByRole('button',{name:'Issue reset token'}).click();await expect(page.getByLabel('Issued reset token')).toHaveValue(/^[0-9a-f]{64}$/);
+   page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Issue reset token'}).click();await expect(page.getByLabel('Issued reset token')).toHaveValue(/^[0-9a-f]{64}$/);
    await page.getByLabel('Assigned role').selectOption('EMPLOYEE');await page.getByLabel('Account active').uncheck();
    const deactivation=`Save role EMPLOYEE and deactivated status for ${login} (account ${account.id})`;
    await save(page,false,deactivation);await expect(page.getByLabel('Issued reset token')).toBeVisible();
