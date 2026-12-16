@@ -17,6 +17,21 @@ class ResetCancellationIntegrationTest {
  @Autowired AccountRepository repository;
  @Autowired AccountLifecycleService lifecycle;
  @MockitoSpyBean AuditTrailService audit;
+ @Test void replacementIssueRollsBackOnAuditFailureAndOnlyLatestTokenCanReset() {
+  var actor=accounts.provision("issue-admin","Synthetic password!",AccountRole.ADMIN);
+  var target=accounts.provision("issue-target","Synthetic password!",AccountRole.EMPLOYEE);
+  var first=lifecycle.issueReset(actor.id(),target.id());var original=repository.findById(target.id()).orElseThrow();
+  doThrow(new IllegalStateException("synthetic failure")).when(audit).record(SecurityEvent.Action.RESET_ISSUED,actor.id(),target.id());
+  assertThrows(IllegalStateException.class,()->lifecycle.issueReset(actor.id(),target.id()));
+  assertEquals(original.getResetDigest(),repository.findById(target.id()).orElseThrow().getResetDigest());
+  assertEquals(1,audit.list(0,SecurityEvent.Action.RESET_ISSUED,target.id(),actor.id()).size());
+  doCallRealMethod().when(audit).record(SecurityEvent.Action.RESET_ISSUED,actor.id(),target.id());
+  var next=lifecycle.issueReset(actor.id(),target.id());var replaced=repository.findById(target.id()).orElseThrow();
+  assertEquals(original.getSecurityVersion(),replaced.getSecurityVersion());assertEquals(original.getPasswordHash(),replaced.getPasswordHash());
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->lifecycle.reset(first.token(),"Synthetic replacement!"));
+  lifecycle.reset(next.token(),"Synthetic replacement!");assertNull(repository.findById(target.id()).orElseThrow().getResetDigest());
+  assertEquals(2,audit.list(0,SecurityEvent.Action.RESET_ISSUED,target.id(),actor.id()).size());
+ }
  @Test void cancellationAndAuditCommitTogetherAndFailureRetainsRecovery() {
   var actor=accounts.provision("cancel-admin","Synthetic password!",AccountRole.ADMIN);
   var target=accounts.provision("cancel-target","Synthetic password!",AccountRole.EMPLOYEE);

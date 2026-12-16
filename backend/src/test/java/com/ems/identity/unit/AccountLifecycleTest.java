@@ -86,6 +86,16 @@ class AccountLifecycleTest {
         assertThrows(ResponseStatusException.class,()->service.issueReset(2L,9L));
         verify(attempts,times(4)).release();
     }
+    @Test void replacementIssuanceChangesOnlyRecoveryAndAuditsEachIssue() {
+        var target=account(1,AccountRole.MANAGER);target.linkEmployee(12L);
+        when(accounts.lockAll()).thenReturn(List.of(target));long version=target.getSecurityVersion();
+        var first=service.issueReset(2L,1L);String digest=target.getResetDigest();
+        var second=service.issueReset(2L,1L);
+        assertNotEquals(first.token(),second.token());assertNotEquals(digest,target.getResetDigest());
+        assertEquals(now.plusSeconds(900),target.getResetExpiresAt());assertEquals(version,target.getSecurityVersion());
+        assertEquals("old-hash",target.getPasswordHash());assertEquals(12L,target.getEmployeeId());assertEquals(AccountRole.MANAGER,target.getRole());assertTrue(target.isEnabled());
+        verify(audit,times(2)).record(SecurityEvent.Action.RESET_ISSUED,2L,1L);verifyNoInteractions(passwords,teams);
+    }
     @Test void lookupReturnsOnlySafeAccountFieldsAndMissingIsNotFound() {
         var a=account(1,AccountRole.HR);when(accounts.findById(1L)).thenReturn(Optional.of(a));
         assertEquals(a.getLogin(),service.get(1L).login());assertEquals(1L,service.get(1L).id());

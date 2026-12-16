@@ -6,11 +6,11 @@ import {api} from '../../../src/lib/api';
 vi.mock('../../../src/lib/api',()=>({api:vi.fn()}));
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.resetAllMocks();});
 it('confirms complete scope, preserves cancelled drafts and tokens, and retries confirmed failures',async()=>{
- const request=vi.mocked(api);const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+ const request=vi.mocked(api);const confirm=vi.spyOn(window,'confirm').mockReturnValue(true);
  render(<AccountManagement/>);const user=userEvent.setup();
  request.mockResolvedValueOnce({id:7,login:'scope-target',role:'MANAGER',enabled:true}).mockResolvedValueOnce({employeeId:12,teamEmployeeIds:[13]});
  await user.type(screen.getByLabelText('Account to manage'),'7');await user.click(screen.getByRole('button',{name:'Load account'}));await screen.findByText('Managing scope-target');
- request.mockResolvedValueOnce({token:'synthetic-ticket',expiresAt:'2026-12-13T00:00:00Z'});await user.click(screen.getByRole('button',{name:'Issue reset token'}));await screen.findByLabelText('Issued reset token');
+ request.mockResolvedValueOnce({token:'synthetic-ticket',expiresAt:'2026-12-13T00:00:00Z'});await user.click(screen.getByRole('button',{name:'Issue reset token'}));await screen.findByLabelText('Issued reset token');confirm.mockClear();confirm.mockReturnValueOnce(false);
  await user.clear(screen.getByLabelText('Linked employee ID'));await user.type(screen.getByLabelText('Linked employee ID'),'14');await user.clear(screen.getByLabelText('Team employee IDs'));await user.type(screen.getByLabelText('Team employee IDs'),'15,16');request.mockClear();
  const save=screen.getByRole('button',{name:'Save employee scope'});
  await user.clear(screen.getByLabelText('Team employee IDs'));await user.type(screen.getByLabelText('Team employee IDs'),'15,,16');await user.click(save);
