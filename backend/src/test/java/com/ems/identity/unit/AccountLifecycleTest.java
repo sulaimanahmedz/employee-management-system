@@ -96,6 +96,16 @@ class AccountLifecycleTest {
         assertEquals("old-hash",target.getPasswordHash());assertEquals(12L,target.getEmployeeId());assertEquals(AccountRole.MANAGER,target.getRole());assertTrue(target.isEnabled());
         verify(audit,times(2)).record(SecurityEvent.Action.RESET_ISSUED,2L,1L);verifyNoInteractions(passwords,teams);
     }
+    @Test void invalidReplacementPreservesRecoveryAndReleasesAdmission() {
+        var target=account(1,AccountRole.EMPLOYEE);when(accounts.lockAll()).thenReturn(List.of(target));
+        var ticket=service.issueReset(2L,1L);String digest=target.getResetDigest();var expiry=target.getResetExpiresAt();clearInvocations(audit);
+        when(accounts.lockByResetDigest(digest)).thenReturn(Optional.of(target));
+        when(passwords.hash("short")).thenThrow(new IllegalArgumentException("invalid replacement"));
+        assertThrows(IllegalArgumentException.class,()->service.reset(ticket.token(),"short"));
+        assertEquals(digest,target.getResetDigest());assertEquals(expiry,target.getResetExpiresAt());
+        assertEquals("old-hash",target.getPasswordHash());assertEquals(0,target.getSecurityVersion());
+        verifyNoInteractions(audit);verify(attempts).release();
+    }
     @Test void lookupReturnsOnlySafeAccountFieldsAndMissingIsNotFound() {
         var a=account(1,AccountRole.HR);when(accounts.findById(1L)).thenReturn(Optional.of(a));
         assertEquals(a.getLogin(),service.get(1L).login());assertEquals(1L,service.get(1L).id());
