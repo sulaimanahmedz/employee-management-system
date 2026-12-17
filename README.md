@@ -207,6 +207,12 @@ The document register now combines **Document category** and the optional expiry
 
 The leave register's **Filter leave type** selector narrows results to annual, personal or unpaid requests and combines with status and period filters when **Apply leave filters** is selected. Clear resets every filter. The applied summary identifies the type currently shown; changing draft selections does not change results until applied. The collection GET accepts optional `type=ANNUAL|PERSONAL|UNPAID`, combined with the other filters before pagination. Invalid types return 400 and totals describe matches. Defaults and mutation behavior remain unchanged. Execution validation is recorded in the feature PR.
 
+### Pending leave totals
+
+The leave register shows **Pending leave totals** above its filters: pending request counts and inclusive calendar days for annual, personal and unpaid leave, plus an overall line. Totals cover every pending request for the employee regardless of the applied list filters or page, exclude cancelled requests, and count weekends and holidays (they are not entitlement balances). Recording, editing, cancelling and **Refresh leave requests** reload the totals. A failed read hides stale totals and offers **Retry pending totals**.
+
+`GET /api/v1/employees/{id}/leave-requests/summary` (HR only, like other employee routes) returns `types` (every leave type in `ANNUAL`, `PERSONAL`, `UNPAID` order with `pendingRequests` and `pendingCalendarDays`, zero when absent) plus overall `pendingRequests` and `pendingCalendarDays`. Missing employees return 404. List query parameters are ignored. Validation is recorded in the feature PR.
+
 ### Correct pending leave requests
 
 Choose **Edit request** on a pending entry to change its type or dates, then **Save leave changes**. The same record and pending status are retained. Failed saves preserve the draft; **Cancel editing** confirms before discarding changes. Filters, paging and cancellation are disabled during editing. Successful edits refresh the current filters and recover from an empty last page; changed dates/types may move a request outside the current results.

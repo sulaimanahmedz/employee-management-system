@@ -194,4 +194,35 @@ class LeaveRequestApiTest {
         }
         mvc.perform(get(url)).andExpect(jsonPath("$.startOn").value("2026-12-01"));
     }
+
+    @Test void summarizesPendingTotalsByTypeIgnoringListFiltersAndCancelledRequests() throws Exception {
+        long id = employee("summary@example.com"), other = employee("summary-other@example.com");
+        mvc.perform(get(path(id) + "/summary")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.types.length()").value(3)).andExpect(jsonPath("$.types[0].type").value("ANNUAL"))
+            .andExpect(jsonPath("$.types[1].type").value("PERSONAL")).andExpect(jsonPath("$.types[2].type").value("UNPAID"))
+            .andExpect(jsonPath("$.types[0].pendingRequests").value(0)).andExpect(jsonPath("$.pendingCalendarDays").value(0));
+        add(id, "2026-12-30", "2027-01-02");
+        mvc.perform(post(path(id)).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(Map.of("type", "PERSONAL", "startOn", "2027-02-01", "endOn", "2027-02-02"))))
+            .andExpect(status().isCreated());
+        long cancelled = add(id, "2027-03-01", "2027-03-10");
+        mvc.perform(put(path(id) + "/" + cancelled + "/cancellation")).andExpect(status().isOk());
+        add(other, "2027-03-01", "2027-03-10");
+        mvc.perform(get(path(id) + "/summary?status=CANCELLED&type=UNPAID&page=3")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.types[0].pendingRequests").value(1)).andExpect(jsonPath("$.types[0].pendingCalendarDays").value(4))
+            .andExpect(jsonPath("$.types[1].pendingRequests").value(1)).andExpect(jsonPath("$.types[1].pendingCalendarDays").value(2))
+            .andExpect(jsonPath("$.types[2].pendingRequests").value(0)).andExpect(jsonPath("$.types[2].pendingCalendarDays").value(0))
+            .andExpect(jsonPath("$.pendingRequests").value(2)).andExpect(jsonPath("$.pendingCalendarDays").value(6));
+        mvc.perform(get(path(999999L) + "/summary")).andExpect(status().isNotFound());
+        mvc.perform(get(path(id) + "/summary").header("Accept", "application/json")).andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+    }
+
+    @Test void restrictsSummaryToHumanResources() throws Exception {
+        long id = employee("summary-access@example.com");
+        var unauthenticated = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        unauthenticated.perform(get(path(id) + "/summary")).andExpect(status().isUnauthorized());
+        for (String role : new String[] {"ADMIN", "MANAGER", "EMPLOYEE"})
+            unauthenticated.perform(get(path(id) + "/summary").with(com.ems.identity.api.IdentityFixture.role(webContext, role)))
+                .andExpect(status().isForbidden());
+    }
 }

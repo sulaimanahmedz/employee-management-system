@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import LeaveRequests from '../../../src/features/employees/LeaveRequests';
 import { api } from '../../../src/lib/api';
 vi.mock('../../../src/lib/api', () => ({ api: vi.fn() }));
+const summaryProps = vi.hoisted(() => [] as { employeeId: number; refreshKey: number }[]);
+vi.mock('../../../src/features/employees/LeaveSummary', () => ({ default: (props: { employeeId: number; refreshKey: number }) => { summaryProps.push(props); return null; } }));
 const call = vi.mocked(api);
 const empty = { items: [], page: 0, totalPages: 0, totalElements: 0 };
 const pending = { id: 1, type: 'ANNUAL', startOn: '2026-12-01', endOn: '2026-12-01', status: 'PENDING', calendarDays: 1 };
@@ -11,7 +13,7 @@ const populated = { ...empty, totalElements: 2, totalPages: 1, items: [pending, 
 const date = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const button = (name: string) => screen.getByRole('button', { name });
 function deferred() { let resolve!: (value: unknown) => void; let reject!: (reason: unknown) => void; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
-beforeEach(() => call.mockReset());
+beforeEach(() => { call.mockReset(); summaryProps.length = 0; });
 afterEach(cleanup);
 
 it('validates draft dates and applies, summarizes and clears combined filters', async () => {
@@ -142,4 +144,16 @@ it('retains the edit draft when cancellation arrives before the saving render, i
   expect((screen.getByLabelText('End date') as HTMLInputElement).value).toBe('2026-12-03');
   await user.click(button('Cancel editing')); expect(confirm).toHaveBeenCalledOnce();
   expect(screen.getByRole('form', { name: 'Record leave request' })).toBeTruthy();
+});
+
+it('refreshes pending totals for the same employee after saves and manual refresh, but not after filtering', async () => {
+  call.mockImplementation((_url, options) => options?.method ? Promise.resolve(pending) : Promise.resolve(empty));
+  const user = userEvent.setup(); render(<LeaveRequests employeeId={7} />); await screen.findByText('0 matching leave requests');
+  const latest = () => summaryProps[summaryProps.length - 1];
+  expect(latest()).toEqual({ employeeId: 7, refreshKey: 0 });
+  await user.selectOptions(screen.getByLabelText('Request status'), 'PENDING'); await user.click(button('Apply leave filters'));
+  await waitFor(() => expect(call).toHaveBeenLastCalledWith('/api/v1/employees/7/leave-requests?page=0&status=PENDING', expect.any(Object)));
+  expect(latest().refreshKey).toBe(0);
+  date('Start date', '2026-12-01'); date('End date', '2026-12-01'); await user.click(button('Record request'));
+  await screen.findByText('Leave request recorded as pending.'); expect(latest()).toEqual({ employeeId: 7, refreshKey: 1 });
 });

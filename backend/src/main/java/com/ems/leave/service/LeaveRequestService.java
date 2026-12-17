@@ -4,10 +4,16 @@ import com.ems.employee.entity.Employee;
 import com.ems.employee.repository.EmployeeRepository;
 import com.ems.leave.dto.LeaveRequestInput;
 import com.ems.leave.dto.LeaveRequestResponse;
+import com.ems.leave.dto.LeaveSummaryResponse;
 import com.ems.leave.entity.LeaveRequest;
 import com.ems.leave.repository.LeaveRequestRepository;
+import com.ems.leave.repository.PendingLeaveTotal;
 
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.jpa.domain.Specification;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -54,6 +60,17 @@ public class LeaveRequestService {
         var result = requests.findAll(filter, PageRequest.of(page, 10, Sort.by("id").descending()));
         return new LeaveRequestResponse.Page(result.getContent().stream().map(LeaveRequestResponse::from).toList(),
             page, result.getTotalPages(), result.getTotalElements());
+    }
+    /** Pending totals for every leave type (zero when absent), unaffected by list filters or paging. */
+    public LeaveSummaryResponse summary(Long employeeId) {
+        requireEmployee(employeeId);
+        Map<LeaveRequest.Type, PendingLeaveTotal> totals = requests.totalsByType(employeeId, LeaveRequest.Status.PENDING)
+            .stream().collect(Collectors.toMap(PendingLeaveTotal::getType, Function.identity()));
+        return LeaveSummaryResponse.of(Arrays.stream(LeaveRequest.Type.values()).map(type -> {
+            var total = totals.get(type);
+            return total == null ? new LeaveSummaryResponse.TypeTotal(type, 0, 0)
+                : new LeaveSummaryResponse.TypeTotal(type, total.getRequests(), total.getCalendarDays());
+        }).toList());
     }
     public LeaveRequestResponse get(Long employeeId, Long requestId) {
         requireEmployee(employeeId); return LeaveRequestResponse.from(request(employeeId, requestId));

@@ -2,6 +2,7 @@ package com.ems.leave.controller;
 
 import com.ems.leave.dto.LeaveRequestInput;
 import com.ems.leave.dto.LeaveRequestResponse;
+import com.ems.leave.dto.LeaveSummaryResponse;
 import com.ems.leave.entity.LeaveRequest;
 import com.ems.leave.service.LeaveRequestService;
 
@@ -24,6 +25,10 @@ public class LeaveRequestController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) LeaveRequest.Type type) {
         return service.list(employeeId, page, status, from, to, type);
+    }
+    @GetMapping("/summary")
+    public LeaveSummaryResponse summary(@PathVariable Long employeeId) {
+        return service.summary(employeeId);
     }
     @GetMapping("/{requestId}")
     public LeaveRequestResponse get(@PathVariable Long employeeId, @PathVariable Long requestId) {
