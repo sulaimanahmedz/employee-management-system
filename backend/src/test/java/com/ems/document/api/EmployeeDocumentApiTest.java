@@ -202,4 +202,49 @@ class EmployeeDocumentApiTest {
         mvc.perform(get(path(owner) + "/page").param("q", "x".repeat(151))).andExpect(status().isBadRequest());
         mvc.perform(get(path(owner))).andExpect(jsonPath("$.length()").value(2));
     }
+
+    @Test void summarizesExpiryStatusIgnoringRegisterFiltersAndOtherEmployees() throws Exception {
+        long owner = employee("expiry-summary@example.com"), other = employee("expiry-summary-other@example.com");
+        mvc.perform(get(path(owner) + "/summary").param("asOf", "2027-06-01")).andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(content().json("{\"asOf\":\"2027-06-01\",\"dueBy\":\"2027-07-01\",\"expired\":0,\"dueSoon\":0,"
+                + "\"later\":0,\"noExpiryDate\":0,\"total\":0}", true));
+        var ownerEntity = employees.findById(owner).orElseThrow();
+        for (String expiresOn : new String[] {"2027-05-31", "2027-06-01", "2027-07-01", "2027-07-02", null})
+            documents.saveAndFlush(new EmployeeDocument(ownerEntity, "Record " + expiresOn, EmployeeDocument.Category.CONTRACT,
+                expiresOn == null ? null : java.time.LocalDate.parse(expiresOn)));
+        documents.saveAndFlush(new EmployeeDocument(employees.findById(other).orElseThrow(), "Other",
+            EmployeeDocument.Category.OTHER, java.time.LocalDate.parse("2027-05-31")));
+        mvc.perform(get(path(owner) + "/summary").param("asOf", "2027-06-01").param("q", "nothing")
+                .param("category", "OTHER").param("expiresBy", "2020-01-01").param("page", "9"))
+            .andExpect(status().isOk())
+            .andExpect(content().json("{\"asOf\":\"2027-06-01\",\"dueBy\":\"2027-07-01\",\"expired\":1,\"dueSoon\":2,"
+                + "\"later\":1,\"noExpiryDate\":1,\"total\":5}", true));
+        String today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+        String body = mvc.perform(get(path(owner) + "/summary")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.total").value(5)).andReturn().getResponse().getContentAsString();
+        String reported = json.readTree(body).get("asOf").asText();
+        String after = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+        org.junit.jupiter.api.Assertions.assertTrue(reported.equals(today) || reported.equals(after), reported);
+    }
+
+    @Test void validatesExpirySummaryDateAndEmployee() throws Exception {
+        long owner = employee("expiry-validation@example.com");
+        for (String invalid : new String[] {"2027-02-30", "tomorrow", "2027-1-01"})
+            mvc.perform(get(path(owner) + "/summary").param("asOf", invalid)).andExpect(status().isBadRequest());
+        mvc.perform(get(path(owner) + "/summary").param("asOf", "0000-12-31")).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value("Summary date must be between 0001-01-01 and 9999-12-31"));
+        mvc.perform(get(path(owner) + "/summary").param("asOf", "9999-12-31")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.dueBy").value("+10000-01-30"));
+        mvc.perform(get(path(Long.MAX_VALUE) + "/summary")).andExpect(status().isNotFound());
+    }
+
+    @Test void restrictsExpirySummaryToHumanResources() throws Exception {
+        long owner = employee("expiry-access@example.com");
+        var unauthenticated = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        unauthenticated.perform(get(path(owner) + "/summary")).andExpect(status().isUnauthorized());
+        for (String role : new String[] {"ADMIN", "MANAGER", "EMPLOYEE"})
+            unauthenticated.perform(get(path(owner) + "/summary").with(com.ems.identity.api.IdentityFixture.role(webContext, role)))
+                .andExpect(status().isForbidden());
+    }
 }

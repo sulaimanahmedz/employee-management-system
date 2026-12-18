@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../../lib/api';
+import DocumentExpirySummary from './DocumentExpirySummary';
 
 type Category = 'CONTRACT' | 'CERTIFICATE' | 'OTHER';
 interface DocumentMetadata { id: number; name: string; category: Category; expiresOn: string | null }
@@ -26,6 +27,7 @@ export default function EmployeeDocuments({ employeeId }: { employeeId: number }
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
+  const [summaryKey, setSummaryKey] = useState(0);
   const submitting = useRef(false);
   const path = `/api/v1/employees/${employeeId}/documents`;
   useEffect(() => {
@@ -50,7 +52,7 @@ export default function EmployeeDocuments({ employeeId }: { employeeId: number }
       await api<DocumentMetadata>(editing ? `${path}/${editing.id}` : path, { method: editing ? 'PUT' : 'POST',
         body: JSON.stringify({ name: name.trim(), category, expiresOn: expiresOn || null }) });
       if (!editing) setPage(0);
-      setReload(value => value + 1);
+      setReload(value => value + 1); setSummaryKey(value => value + 1);
       setName(''); setExpiresOn(''); setCategory('CONTRACT'); setEditing(null);
       setNotice(editing ? 'Document metadata updated.' : 'Document metadata added.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save document.'); }
@@ -71,7 +73,7 @@ export default function EmployeeDocuments({ employeeId }: { employeeId: number }
     submitting.current = true; setBusy(true); setError(''); setNotice('');
     try {
       await api<void>(`${path}/${document.id}`, { method: 'DELETE' });
-      setReload(value => value + 1);
+      setReload(value => value + 1); setSummaryKey(value => value + 1);
       setNotice('Document metadata removed.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to remove document.'); }
     finally { submitting.current = false; setBusy(false); }
@@ -79,8 +81,9 @@ export default function EmployeeDocuments({ employeeId }: { employeeId: number }
   return <section className="panel" aria-labelledby="documents-heading">
     <h2 id="documents-heading">Document register</h2>
     <p className="muted">Track names, categories and expiry dates only. No files or sensitive document numbers are stored.</p>
+    <DocumentExpirySummary employeeId={employeeId} refreshKey={summaryKey} />
     {error && <p role="alert" className="error">{error} <button type="button" disabled={busy || loading}
-      onClick={() => setReload(value => value + 1)}>Refresh list</button></p>}
+      onClick={() => { setReload(value => value + 1); setSummaryKey(value => value + 1); }}>Refresh list</button></p>}
     {notice && <p role="status">{notice}</p>}
     <form aria-label="Filter document register" onSubmit={event => { event.preventDefault(); setQuery(queryDraft.trim()); setExpiresBy(expiryDraft); setCategoryFilter(categoryDraft); setPage(0); setReload(value => value + 1); }}>
       <fieldset disabled={busy || editing !== null} className="profile-fieldset"><legend>Filter document register</legend>
