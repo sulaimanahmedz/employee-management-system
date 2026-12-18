@@ -12,6 +12,16 @@ const request=vi.mocked(api);
 const fill=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
 beforeEach(()=>{vi.resetAllMocks();vi.spyOn(window,'confirm').mockReturnValue(true);});afterEach(()=>{cleanup();vi.restoreAllMocks();});
 describe('Account lifecycle forms',()=>{
+ it('retains invalid password-change drafts without calling the API or signing out',()=>{
+  render(<AccountSecurity/>);fill('Current password','Synthetic current!');
+  for(const invalid of ['short','😀'.repeat(19),' '.repeat(15)]) {
+   fill('New password',invalid);fireEvent.click(screen.getByRole('button',{name:'Change password'}));
+   expect(screen.getByRole('alert').textContent).toContain('has not been submitted');
+   expect(request).not.toHaveBeenCalled();expect(announceSignOut).not.toHaveBeenCalled();
+   expect((screen.getByLabelText('Current password') as HTMLInputElement).value).toBe('Synthetic current!');
+   expect((screen.getByLabelText('New password') as HTMLInputElement).value).toBe(invalid);
+  }
+ });
  it('changes password, clears secrets and broadcasts sign-out; failure is retryable',async()=>{
   render(<AccountSecurity/>);request.mockRejectedValueOnce(new Error('rejected'));
   fill('Current password','wrong');fill('New password','Synthetic replacement!');

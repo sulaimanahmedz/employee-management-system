@@ -11,9 +11,17 @@ test.describe('Account lifecycle and session revocation',()=>{
   const member=await browser.newContext({baseURL:'http://127.0.0.1:5173',viewport:page.viewportSize()!});
   try{
    const user=await member.newPage();await signIn(user,login,password);
-   await user.getByLabel('Current password',{exact:true}).fill('incorrect');await user.getByLabel('New password',{exact:true}).fill(password+'new');await user.getByRole('button',{name:'Change password',exact:true}).click();await expect(user.getByRole('alert')).toContainText('Password change failed');
-   await user.getByLabel('Current password',{exact:true}).fill(password);await user.getByLabel('New password',{exact:true}).fill(password+'new');await user.getByRole('button',{name:'Change password',exact:true}).click();await expect(user.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
-   await signIn(user,login,password+'new');
+   const changes:string[]=[];user.on('request',request=>{if(request.url().endsWith('/api/v1/auth/password'))changes.push(request.method());});
+   await user.getByLabel('Current password',{exact:true}).fill(password);
+   for(const invalid of ['short','😀'.repeat(19)]) {
+    await user.getByLabel('New password',{exact:true}).fill(invalid);await user.getByRole('button',{name:'Change password',exact:true}).click();
+    await expect(user.getByRole('alert')).toContainText('has not been submitted');expect(changes).toEqual([]);
+    await expect(user.getByLabel('Current password',{exact:true})).toHaveValue(password);await expect(user.getByLabel('New password',{exact:true})).toHaveValue(invalid);
+    expect((await member.request.get('/api/v1/auth/profile')).status()).toBe(200);
+   }
+   await user.getByLabel('Current password',{exact:true}).fill('incorrect');await user.getByLabel('New password',{exact:true}).fill('😀'.repeat(18));await user.getByRole('button',{name:'Change password',exact:true}).click();await expect(user.getByRole('alert')).toContainText('Password change failed');
+   await user.getByLabel('Current password',{exact:true}).fill(password);await user.getByLabel('New password',{exact:true}).fill('😀'.repeat(18));await user.getByRole('button',{name:'Change password',exact:true}).click();await expect(user.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible();
+   await signIn(user,login,'😀'.repeat(18));
    await page.getByLabel('Account to manage').fill(String(account.id));await page.getByRole('button',{name:'Load account'}).click();await expect(page.getByText(`Managing ${login}`)).toBeVisible();
    page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Issue reset token'}).click();const token=await page.getByLabel('Issued reset token').inputValue();expect(token).toHaveLength(64);
    await user.getByRole('button',{name:'Sign out',exact:true}).click();
