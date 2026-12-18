@@ -53,6 +53,16 @@ class AccountLifecycleTest {
         assertEquals("old-hash",a.getPasswordHash());verifyNoInteractions(audit);
         verify(attempts,times(3)).release();
     }
+    @Test void invalidNewPasswordPreservesExistingCredentialsRecoveryAndSessionVersion() {
+        var a=account(1,AccountRole.EMPLOYEE);a.issueReset("digest",now.plusSeconds(900));
+        when(accounts.lockByLogin(a.getLogin())).thenReturn(Optional.of(a));
+        when(passwords.matches("old","old-hash")).thenReturn(true);
+        when(passwords.hash("short")).thenThrow(new IllegalArgumentException("invalid"));
+        assertThrows(IllegalArgumentException.class,()->service.changePassword(a.getLogin(),"old","short"));
+        assertEquals("old-hash",a.getPasswordHash());assertEquals(0,a.getSecurityVersion());
+        assertEquals("digest",a.getResetDigest());assertEquals(now.plusSeconds(900),a.getResetExpiresAt());
+        verifyNoInteractions(audit);verify(attempts).release();verify(attempts,never()).succeeded(a.getLogin());
+    }
     @Test void lastAdministratorCannotBeDisabledOrDemotedButOtherChangesAreAllowed() {
         var a=account(1,AccountRole.ADMIN);var hr=account(2,AccountRole.HR);
         when(accounts.lockAll()).thenReturn(List.of(a,hr));
