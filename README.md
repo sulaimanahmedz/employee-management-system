@@ -207,6 +207,12 @@ The document register now combines **Document category** and the optional expiry
 
 The leave register's **Filter leave type** selector narrows results to annual, personal or unpaid requests and combines with status and period filters when **Apply leave filters** is selected. Clear resets every filter. The applied summary identifies the type currently shown; changing draft selections does not change results until applied. The collection GET accepts optional `type=ANNUAL|PERSONAL|UNPAID`, combined with the other filters before pagination. Invalid types return 400 and totals describe matches. Defaults and mutation behavior remain unchanged. Execution validation is recorded in the feature PR.
 
+### Document expiry status
+
+The document register shows **Document expiry status** above its filters: how many of the employee's document records are **Expired** (expiry date before today), **Due within 30 days** (today through 30 days later, inclusive), **Expiring later**, and have **No expiry date**, plus **All documents**. "Today" is the viewer's local calendar date and the covered period is printed with the counts. Counts cover every record regardless of the applied filters or page. A warning line appears when any record has expired. Adding, editing, removing and **Refresh list** reload the counts. A failed read hides stale counts and offers **Retry expiry status**. This is a review aid only: no reminders are sent and no document validity is inferred.
+
+`GET /api/v1/employees/{id}/documents/summary?asOf=YYYY-MM-DD` (HR only, like other employee routes) returns `asOf`, `dueBy` (asOf + 30 days), `expired`, `dueSoon`, `later`, `noExpiryDate` and `total`. `asOf` is optional and defaults to the server's current UTC date; it must be a valid ISO date between 0001-01-01 and 9999-12-31 (otherwise 400). Missing employees return 404. Register filter/page parameters are ignored. Validation is recorded in the feature PR.
+
 ### Pending leave totals
 
 The leave register shows **Pending leave totals** above its filters: pending request counts and inclusive calendar days for annual, personal and unpaid leave, plus an overall line. Totals cover every pending request for the employee regardless of the applied list filters or page, exclude cancelled requests, and count weekends and holidays (they are not entitlement balances). Recording, editing, cancelling and **Refresh leave requests** reload the totals. A failed read hides stale totals and offers **Retry pending totals**.

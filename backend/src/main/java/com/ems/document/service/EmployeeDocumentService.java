@@ -1,5 +1,6 @@
 package com.ems.document.service;
 
+import com.ems.document.dto.DocumentExpirySummaryResponse;
 import com.ems.document.dto.DocumentRequest;
 import com.ems.document.dto.DocumentResponse;
 import com.ems.document.entity.EmployeeDocument;
@@ -7,8 +8,11 @@ import com.ems.document.repository.EmployeeDocumentRepository;
 import com.ems.employee.entity.Employee;
 import com.ems.employee.repository.EmployeeRepository;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
@@ -19,9 +23,19 @@ import org.springframework.web.server.ResponseStatusException;
 public class EmployeeDocumentService {
     private final EmployeeRepository employees;
     private final EmployeeDocumentRepository documents;
+    private final Clock clock;
+    /** Documents expiring from the reference date through this many following days count as due soon. */
+    public static final int DUE_SOON_DAYS = 30;
+    private static final LocalDate EARLIEST_REFERENCE = LocalDate.of(1, 1, 1);
+    private static final LocalDate LATEST_REFERENCE = LocalDate.of(9999, 12, 31);
+    @Autowired
     public EmployeeDocumentService(EmployeeRepository employees, EmployeeDocumentRepository documents) {
+        this(employees, documents, Clock.systemUTC());
+    }
+    public EmployeeDocumentService(EmployeeRepository employees, EmployeeDocumentRepository documents, Clock clock) {
         this.employees = employees;
         this.documents = documents;
+        this.clock = clock;
     }
     private Employee employee(Long id) {
         return employees.findById(id).orElseThrow(() ->
@@ -52,6 +66,17 @@ public class EmployeeDocumentService {
         var result = documents.findAll(filter, pageable);
         return new DocumentResponse.Page(result.getContent().stream().map(DocumentResponse::from).toList(),
             page, result.getTotalPages(), result.getTotalElements());
+    }
+    /** Counts all of the employee's documents by expiry status; asOf defaults to the current UTC date. */
+    public DocumentExpirySummaryResponse expirySummary(Long employeeId, LocalDate asOf) {
+        employee(employeeId);
+        LocalDate reference = asOf == null ? LocalDate.now(clock) : asOf;
+        if (reference.isBefore(EARLIEST_REFERENCE) || reference.isAfter(LATEST_REFERENCE))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Summary date must be between 0001-01-01 and 9999-12-31");
+        LocalDate dueBy = reference.plusDays(DUE_SOON_DAYS);
+        var counts = documents.expiryCounts(employeeId, reference, dueBy);
+        return DocumentExpirySummaryResponse.of(reference, dueBy, counts.getTotal(), counts.getNoExpiryDate(),
+            counts.getExpired(), counts.getDueSoon());
     }
     @Transactional
     public DocumentResponse create(Long employeeId, DocumentRequest request) {

@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import EmployeeDocuments from '../../../src/features/employees/EmployeeDocuments';
 import { api } from '../../../src/lib/api';
 vi.mock('../../../src/lib/api', () => ({ api: vi.fn() }));
+const summaryProps = vi.hoisted(() => [] as { employeeId: number; refreshKey: number }[]);
+vi.mock('../../../src/features/employees/DocumentExpirySummary', () => ({ default: (props: { employeeId: number; refreshKey: number }) => { summaryProps.push(props); return null; } }));
 const call = vi.mocked(api);
 const empty = { items: [], page: 0, totalPages: 0, totalElements: 0 };
 const record = { id: 1, name: 'Contract A', category: 'CONTRACT', expiresOn: '2026-12-31' };
@@ -12,7 +14,7 @@ const populated = { ...empty, items: [record, undated], totalPages: 1, totalElem
 const button = (name: string) => screen.getByRole('button', { name });
 const change = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
 function deferred() { let resolve!: (value: unknown) => void; let reject!: (cause: unknown) => void; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
-beforeEach(() => call.mockReset());
+beforeEach(() => { call.mockReset(); summaryProps.length = 0; });
 afterEach(cleanup);
 it('applies trimmed search, category and expiry, then clears filters', async () => {
   call.mockResolvedValue(empty); const user = userEvent.setup(); render(<EmployeeDocuments employeeId={7} />);
@@ -77,4 +79,29 @@ it('navigates pages and recovers after the last page disappears', async () => {
   const user = userEvent.setup(); render(<EmployeeDocuments employeeId={7} />); await screen.findByText('Contract A');
   await user.click(button('Next documents')); await screen.findByText('Page 2 of 2'); await user.click(button('Previous documents')); await screen.findByText('Page 1 of 2'); shrinking = true;
   await user.click(button('Next documents')); await waitFor(() => expect(call).toHaveBeenLastCalledWith('/api/v1/employees/7/documents/page?page=0&q=', expect.any(Object))); await screen.findByText('Contract A'); expect(screen.queryByRole('navigation')).toBeNull();
+});
+it('refreshes expiry status after add, edit, removal and manual refresh, but not after filtering or paging', async () => {
+  let failNextLoad = false;
+  call.mockImplementation((_url, options) => {
+    if (options?.method) return Promise.resolve(options.method === 'DELETE' ? undefined : record);
+    if (failNextLoad) { failNextLoad = false; return Promise.reject(new Error('Load failed')); }
+    return Promise.resolve({ ...populated, totalPages: 2 });
+  });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const user = userEvent.setup(); render(<EmployeeDocuments employeeId={7} />); await screen.findByText('Contract A');
+  const latest = () => summaryProps[summaryProps.length - 1];
+  expect(latest()).toEqual({ employeeId: 7, refreshKey: 0 });
+  await user.selectOptions(screen.getByLabelText('Document category'), 'OTHER'); await user.click(button('Apply document filters'));
+  await waitFor(() => expect(call).toHaveBeenLastCalledWith('/api/v1/employees/7/documents/page?page=0&q=&category=OTHER', expect.any(Object)));
+  await user.click(button('Next documents')); await screen.findByText('Page 2 of 2');
+  await user.click(button('Clear document filters')); await screen.findByText('Page 1 of 2');
+  expect(latest().refreshKey).toBe(0);
+  change('Document name', 'Visa'); await user.click(button('Add metadata')); await screen.findByText('Document metadata added.');
+  expect(latest()).toEqual({ employeeId: 7, refreshKey: 1 });
+  await user.click(button('Edit Contract A')); await user.click(button('Save metadata changes')); await screen.findByText('Document metadata updated.');
+  expect(latest().refreshKey).toBe(2);
+  await user.click(button('Remove Contract A')); await screen.findByText('Document metadata removed.'); expect(latest().refreshKey).toBe(3);
+  failNextLoad = true; await user.click(button('Next documents'));
+  await screen.findByText('Load failed', { exact: false }); expect(latest().refreshKey).toBe(3);
+  await user.click(button('Refresh list')); await waitFor(() => expect(screen.queryByRole('alert')).toBeNull()); expect(latest().refreshKey).toBe(4);
 });
