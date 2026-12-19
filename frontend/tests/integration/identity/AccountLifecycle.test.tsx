@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest';
-import {cleanup,render,screen} from '@testing-library/react';
+import {cleanup,render,screen,fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AuthShell from '../../../src/features/identity/AuthShell';
 import {setCsrfToken} from '../../../src/lib/api';
@@ -9,11 +9,14 @@ it('changes the current password through CSRF client then removes authenticated 
   if(url.endsWith('/csrf'))return Response.json({headerName:'X-CSRF-TOKEN',token:'synthetic-csrf'});
   if(url.endsWith('/session'))return Response.json({login:'synthetic-user',authorities:['ROLE_EMPLOYEE']});
   expect(url).toBe('/api/v1/auth/password');expect(options?.headers).toEqual(expect.objectContaining({'X-CSRF-TOKEN':'synthetic-csrf'}));
-  expect(JSON.parse(String(options?.body))).toEqual({currentPassword:'Synthetic current!',newPassword:'Synthetic replacement!'});
+  expect(JSON.parse(String(options?.body))).toEqual({currentPassword:'Synthetic current!',newPassword:'😀'.repeat(18)});
   return new Response(null,{status:204});
  }));
  render(<AuthShell/>);const user=userEvent.setup();
- await user.type(await screen.findByLabelText('Current password'),'Synthetic current!');await user.type(screen.getByLabelText('New password'),'Synthetic replacement!');await user.click(screen.getByRole('button',{name:'Change password'}));
+ await user.type(await screen.findByLabelText('Current password'),'Synthetic current!');fireEvent.change(screen.getByLabelText('New password'),{target:{value:'short'}});await user.click(screen.getByRole('button',{name:'Change password'}));
+ expect(screen.getByRole('alert').textContent).toContain('has not been submitted');expect(vi.mocked(fetch).mock.calls.filter(([url])=>String(url).endsWith('/password'))).toHaveLength(0);
+ expect((screen.getByLabelText('Current password') as HTMLInputElement).value).toBe('Synthetic current!');
+ fireEvent.change(screen.getByLabelText('New password'),{target:{value:'😀'.repeat(18)}});await user.click(screen.getByRole('button',{name:'Change password'}));
  await screen.findByRole('heading',{name:'Sign in'});expect(screen.queryByRole('region',{name:'Account security'})).toBeNull();
 });
 it('clears scoped employee data when a revoked session returns 401',async()=>{

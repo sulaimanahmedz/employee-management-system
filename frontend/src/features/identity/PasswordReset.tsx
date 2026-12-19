@@ -1,12 +1,12 @@
 import {useState,type FormEvent} from 'react';
 import {api,setCsrfToken} from '../../lib/api';
-import {validRecoveryPassword} from './recoveryPassword';
+import {validNewPassword} from './passwordPolicy';
 export default function PasswordReset() {
   const [token,setToken]=useState('');const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
   async function submit(event:FormEvent) {
     event.preventDefault();
-    if(!validRecoveryPassword(password)){setMessage('Use a nonblank password with at least 15 characters and at most 72 UTF-8 bytes. Your reset token has not been submitted.');return;}
+    if(!validNewPassword(password)){setMessage('Use a nonblank password with at least 15 characters and at most 72 UTF-8 bytes. Your reset token has not been submitted.');return;}
     setBusy(true);setMessage('');
     try {
       setCsrfToken(await api<{headerName:string;token:string}>('/api/v1/auth/csrf'));
