@@ -2,11 +2,15 @@ package com.ems.onboarding.service;
 
 import com.ems.employee.entity.Employee;
 import com.ems.employee.repository.EmployeeRepository;
+import com.ems.onboarding.dto.OnboardingDeadlineSummaryResponse;
 import com.ems.onboarding.dto.OnboardingTaskRequest;
 import com.ems.onboarding.dto.OnboardingTaskResponse;
 import com.ems.onboarding.entity.OnboardingTask;
 import com.ems.onboarding.repository.OnboardingTaskRepository;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -19,8 +23,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class OnboardingTaskService {
     private final EmployeeRepository employees;
     private final OnboardingTaskRepository tasks;
+    private final Clock clock;
+    /** Open tasks due from the reference date through this many following days count as due soon. */
+    public static final int DUE_SOON_DAYS = 7;
+    private static final LocalDate EARLIEST_REFERENCE = LocalDate.of(1, 1, 1);
+    private static final LocalDate LATEST_REFERENCE = LocalDate.of(9999, 12, 31);
+    @Autowired
     public OnboardingTaskService(EmployeeRepository employees, OnboardingTaskRepository tasks) {
-        this.employees = employees; this.tasks = tasks;
+        this(employees, tasks, Clock.systemUTC());
+    }
+    public OnboardingTaskService(EmployeeRepository employees, OnboardingTaskRepository tasks, Clock clock) {
+        this.employees = employees; this.tasks = tasks; this.clock = clock;
     }
     private Employee employee(Long id) {
         return employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
@@ -46,6 +59,17 @@ public class OnboardingTaskService {
         var result = tasks.findAll(filter, pageable);
         return new OnboardingTaskResponse.Page(result.getContent().stream().map(OnboardingTaskResponse::from).toList(),
             page, result.getTotalPages(), result.getTotalElements(), tasks.countByEmployeeIdAndCompletedTrue(employeeId), tasks.countByEmployeeId(employeeId));
+    }
+    /** Counts all of the employee's tasks by completion and open-task deadline; asOf defaults to the current UTC date. */
+    public OnboardingDeadlineSummaryResponse deadlineSummary(Long employeeId, LocalDate asOf) {
+        employee(employeeId);
+        LocalDate reference = asOf == null ? LocalDate.now(clock) : asOf;
+        if (reference.isBefore(EARLIEST_REFERENCE) || reference.isAfter(LATEST_REFERENCE))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Summary date must be between 0001-01-01 and 9999-12-31");
+        LocalDate dueBy = reference.plusDays(DUE_SOON_DAYS);
+        var counts = tasks.deadlineCounts(employeeId, reference, dueBy);
+        return OnboardingDeadlineSummaryResponse.of(reference, dueBy, counts.getTotal(), counts.getCompleted(),
+            counts.getOpenNoDueDate(), counts.getOverdue(), counts.getDueSoon());
     }
     public OnboardingTaskResponse get(Long employeeId, Long taskId) {
         employee(employeeId); return OnboardingTaskResponse.from(task(employeeId, taskId));
