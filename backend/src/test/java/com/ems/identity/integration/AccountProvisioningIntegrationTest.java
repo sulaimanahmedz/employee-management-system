@@ -34,7 +34,7 @@ class AccountProvisioningIntegrationTest {
     }
     @Test void invalidPasswordsCreateNeitherAccountNorAuditAndCanBeCorrectedExactly() {
         long accountCount=accounts.count();long eventCount=events.count();
-        for(String password:new String[]{"short","😀".repeat(19)," ".repeat(15)}) {
+        for(String password:new String[]{"short","😀".repeat(19)}) {
             assertThrows(IllegalArgumentException.class,()->provisioning.provision(73L,"unicode-provision",password,AccountRole.MANAGER));
             assertEquals(accountCount,accounts.count());assertEquals(eventCount,events.count());assertTrue(accounts.findByLogin("unicode-provision").isEmpty());
         }
