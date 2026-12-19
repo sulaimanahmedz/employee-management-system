@@ -213,6 +213,12 @@ The document register shows **Document expiry status** above its filters: how ma
 
 `GET /api/v1/employees/{id}/documents/summary?asOf=YYYY-MM-DD` (HR only, like other employee routes) returns `asOf`, `dueBy` (asOf + 30 days), `expired`, `dueSoon`, `later`, `noExpiryDate` and `total`. `asOf` is optional and defaults to the server's current UTC date; it must be a valid ISO date between 0001-01-01 and 9999-12-31 (otherwise 400). Missing employees return 404. Register filter/page parameters are ignored. Validation is recorded in the feature PR.
 
+### Onboarding deadlines
+
+The onboarding checklist shows **Onboarding deadlines** above its search and filters. Open tasks are grouped as **Overdue** (due before today), **Due within 7 days** (today through 7 days later, inclusive), **Due later** and **Open without due date**, followed by **All open**, **Completed** and **All onboarding tasks**. Completed tasks are never counted as overdue. "Today" is the viewer's local calendar date and the covered period is printed with the counts. Counts cover every task regardless of the applied search, completion or due-date filters and page. A warning line appears when any open task is overdue. Adding, editing, completing, reopening and removing tasks and **Refresh checklist** reload the counts; filter and page changes do not. A failed read hides stale counts and offers **Retry onboarding deadlines**. This is a review aid only: no reminders are sent and owner labels still grant no access.
+
+`GET /api/v1/employees/{id}/onboarding-tasks/summary?asOf=YYYY-MM-DD` (HR only, like other employee routes) returns `asOf`, `dueBy` (asOf + 7 days), `overdue`, `dueSoon`, `later`, `noDueDate`, `open`, `completed` and `total`. `asOf` is optional and defaults to the server's current UTC date; it must be a valid ISO date between 0001-01-01 and 9999-12-31 (otherwise 400). Missing employees return 404. Checklist filter/page parameters are ignored. Validation is recorded in the feature PR.
+
 ### Pending leave totals
 
 The leave register shows **Pending leave totals** above its filters: pending request counts and inclusive calendar days for annual, personal and unpaid leave, plus an overall line. Totals cover every pending request for the employee regardless of the applied list filters or page, exclude cancelled requests, and count weekends and holidays (they are not entitlement balances). Recording, editing, cancelling and **Refresh leave requests** reload the totals. A failed read hides stale totals and offers **Retry pending totals**.

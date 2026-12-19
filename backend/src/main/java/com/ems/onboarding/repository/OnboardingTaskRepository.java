@@ -2,6 +2,7 @@ package com.ems.onboarding.repository;
 
 import com.ems.onboarding.entity.OnboardingTask;
 
+import java.time.LocalDate;
 import java.util.Optional;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
@@ -20,4 +21,14 @@ public interface OnboardingTaskRepository extends JpaRepository<OnboardingTask, 
     @Query("select task from OnboardingTask task where task.id = :taskId and task.employee.id = :employeeId")
     Optional<OnboardingTask> findForUpdate(@Param("taskId") Long taskId, @Param("employeeId") Long employeeId);
     long countByEmployeeIdAndCompletedTrue(Long employeeId);
+    @Query("""
+        select count(t) as total,
+            coalesce(sum(case when t.completed = true then 1 else 0 end), 0) as completed,
+            coalesce(sum(case when t.completed = false and t.dueOn is null then 1 else 0 end), 0) as openNoDueDate,
+            coalesce(sum(case when t.completed = false and t.dueOn < :asOf then 1 else 0 end), 0) as overdue,
+            coalesce(sum(case when t.completed = false and t.dueOn >= :asOf and t.dueOn <= :dueBy then 1 else 0 end), 0) as dueSoon
+        from OnboardingTask t where t.employee.id = :employeeId
+        """)
+    OnboardingDeadlineCounts deadlineCounts(@Param("employeeId") Long employeeId, @Param("asOf") LocalDate asOf,
+        @Param("dueBy") LocalDate dueBy);
 }
