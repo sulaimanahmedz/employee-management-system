@@ -1,5 +1,5 @@
 import { api } from '../../lib/api';
-import type { Employee, EmployeeInput, EmployeeDirectory, DirectoryFilters } from './types';
+import type { Employee, EmployeeInput, EmployeeDirectory, DirectoryFilters, DepartmentHeadcount } from './types';
 
 export const listEmployees = (signal?: AbortSignal) => api<Employee[]>('/api/v1/employees', { signal });
 export const createEmployee = (employee: EmployeeInput) => api<Employee>('/api/v1/employees', {
@@ -20,6 +20,9 @@ export function searchEmployees(filters: DirectoryFilters, page: number, signal?
   if (filters.status) params.set('status', filters.status);
   return api<EmployeeDirectory>(`/api/v1/employees/directory?${params}`, { signal });
 }
+
+export const getDepartmentHeadcounts = (signal?: AbortSignal) =>
+  api<DepartmentHeadcount[]>('/api/v1/employees/departments', { signal });
 
 export const getEmploymentHistory = (id: number, page: number, signal?: AbortSignal,
   kind: '' | import('./types').EmploymentHistoryPage['items'][number]['kind'] = '') =>

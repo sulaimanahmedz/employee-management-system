@@ -1,5 +1,6 @@
 package com.ems.employee.service;
 
+import com.ems.employee.dto.DepartmentHeadcountResponse;
 import com.ems.employee.dto.EmployeeDirectoryResponse;
 import com.ems.employee.dto.EmployeeRequest;
 import com.ems.employee.dto.EmployeeResponse;
@@ -60,6 +61,12 @@ public class EmployeeService {
             result.getContent().stream().map(EmployeeResponse::from).toList(),
             result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
             repository.count(), repository.countByStatus(EmployeeStatus.ACTIVE), repository.countDepartments());
+    }
+
+    /** Organization-wide headcount per stored department name, independent of directory search, status and paging. */
+    public List<DepartmentHeadcountResponse> departmentHeadcounts() {
+        return repository.departmentHeadcounts().stream().map(row -> new DepartmentHeadcountResponse(
+            row.getDepartment(), row.getTotal(), row.getActive(), row.getOnLeave(), row.getInactive())).toList();
     }
 
     private Sort directoryOrder(String sortBy, String direction) {

@@ -69,3 +69,6 @@ button, select, input { min-height: 44px; }
 
 .security-event-pages { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .security-event-pages button { min-height: 44px; flex: 1 1 180px; }
+
+/* Department headcount rows are labelled by a row header that should read like body text, not a column heading. */
+tbody th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: 14px; color: inherit; background: transparent; font-weight: 600; }

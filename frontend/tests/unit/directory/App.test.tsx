@@ -6,6 +6,7 @@ import { searchEmployees, createEmployee } from '../../../src/features/employees
 import type { EmployeeDirectory } from '../../../src/features/employees/types';
 vi.mock('../../../src/features/employees/api', () => ({ searchEmployees: vi.fn(), createEmployee: vi.fn() }));
 vi.mock('../../../src/features/employees/EmployeeProfile', () => ({ default: ({ employeeId, onBack, onSaved }: { employeeId: number; onBack: () => void; onSaved: () => void }) => <section><h1>Profile {employeeId}</h1><button onClick={onSaved}>Save profile fixture</button><button onClick={onBack}>Back fixture</button></section> }));
+vi.mock('../../../src/features/employees/DepartmentHeadcounts', () => ({ default: ({ refreshKey }: { refreshKey: number }) => <p>Headcount fixture {refreshKey}</p> }));
 const load = vi.mocked(searchEmployees), create = vi.mocked(createEmployee);
 const employee = { id: 7, firstName: 'Synthetic', lastName: 'Employee', email: 'synthetic@example.com', department: 'IT', jobTitle: 'Engineer', status: 'ACTIVE' as const };
 const empty: EmployeeDirectory = { items: [], page: 0, size: 10, totalPages: 0, totalElements: 0, totalEmployees: 0, activeEmployees: 0, departments: 0 };
@@ -48,6 +49,14 @@ it.each([new Error('Duplicate email'), null])('retains a failed new employee dra
   await user.click(button('Save employee')); await screen.findByText('Employee added successfully.');
   expect(create).toHaveBeenLastCalledWith({ firstName: 'Synthetic', lastName: 'Employee', email: 'synthetic@example.com', department: 'IT', jobTitle: 'Engineer', status: 'INACTIVE' });
   expect(screen.queryByLabelText('First name')).toBeNull();
+  expect(screen.getByText(/^Headcount fixture \d+$/).textContent).toBe('Headcount fixture 1');
+});
+it('shows the department headcount only in the directory view and refreshes it after directory retries', async () => {
+  load.mockRejectedValueOnce(new Error('Directory down')).mockResolvedValue(populated); const user = userEvent.setup(); render(<App />);
+  await screen.findByRole('alert'); expect(screen.getByText('Headcount fixture 0')).toBeTruthy();
+  await user.click(button('Retry directory')); await screen.findByText('Synthetic Employee'); expect(screen.getByText('Headcount fixture 1')).toBeTruthy();
+  await user.click(button('View profile for Synthetic Employee')); expect(screen.queryByText(/Headcount fixture/)).toBeNull();
+  await user.click(button('Back fixture')); await screen.findByText('Synthetic Employee'); expect(screen.getByText('Headcount fixture 1')).toBeTruthy();
 });
 it('ignores an abandoned directory failure and displays a fallback error for an active request', async () => {
   let reject!: (reason: unknown) => void;

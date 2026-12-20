@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import DepartmentHeadcounts from './features/employees/DepartmentHeadcounts';
 import EmployeeProfile from './features/employees/EmployeeProfile';
 import { createEmployee, searchEmployees } from './features/employees/api';
 import type { EmployeeDirectory, EmployeeInput, DirectoryFilters, DirectorySort } from './features/employees/types';
@@ -96,6 +97,7 @@ export default function App() {
         <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as EmployeeInput['status'] })}><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="INACTIVE">Inactive</option></select></label></div>
         <button disabled={saving}>{saving ? 'Saving…' : 'Save employee'}</button>
       </form></section>}
+      <DepartmentHeadcounts refreshKey={reload} />
       <section className="panel" id="directory">
         <h2>Employee directory</h2>
         <form className="directory-filters" onSubmit={applyFilters} aria-label="Filter employee directory">

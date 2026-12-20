@@ -1,5 +1,6 @@
 package com.ems.employee.controller;
 
+import com.ems.employee.dto.DepartmentHeadcountResponse;
 import com.ems.employee.dto.EmployeeDirectoryResponse;
 import com.ems.employee.dto.EmployeeRequest;
 import com.ems.employee.dto.EmployeeResponse;
@@ -29,6 +30,8 @@ public class EmployeeController {
             @RequestParam(defaultValue = "asc") String direction) {
         return service.directory(q, status, page, size, sortBy, direction);
     }
+    @GetMapping("/departments")
+    public List<DepartmentHeadcountResponse> departments() { return service.departmentHeadcounts(); }
     @GetMapping("/{id}")
     public EmployeeResponse get(@PathVariable Long id) { return service.get(id); }
     @PostMapping
