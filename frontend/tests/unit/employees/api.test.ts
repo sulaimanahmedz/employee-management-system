@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { listEmployees, createEmployee, getEmployee, updateEmployee, searchEmployees, getEmploymentHistory } from '../../../src/features/employees/api';
+import { listEmployees, createEmployee, getEmployee, updateEmployee, searchEmployees, getEmploymentHistory, getDepartmentHeadcounts } from '../../../src/features/employees/api';
 import type { EmployeeInput } from '../../../src/features/employees/types';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -45,4 +45,13 @@ it('supports unfiltered and kind-filtered employment history', async () => {
   const signal = new AbortController().signal;
   await getEmploymentHistory(7, 2, signal, 'CHANGED');
   expect(fetcher).toHaveBeenLastCalledWith('/api/v1/employees/7/history?page=2&size=10&kind=CHANGED', expect.objectContaining({ signal }));
+});
+
+it('requests organization-wide department headcounts with a cancellation signal', async () => {
+  const rows = [{ department: 'IT', total: 1, active: 1, onLeave: 0, inactive: 0 }];
+  const fetcher = vi.fn().mockImplementation(async () => new Response(JSON.stringify(rows)));
+  vi.stubGlobal('fetch', fetcher);
+  const signal = new AbortController().signal;
+  expect(await getDepartmentHeadcounts(signal)).toEqual(rows);
+  expect(fetcher).toHaveBeenLastCalledWith('/api/v1/employees/departments', expect.objectContaining({ signal }));
 });

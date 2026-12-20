@@ -21,6 +21,15 @@ export interface EmployeeDirectory {
   departments: number;
 }
 
+/** Organization-wide employee counts for one stored department name; total = active + onLeave + inactive. */
+export interface DepartmentHeadcount {
+  department: string;
+  total: number;
+  active: number;
+  onLeave: number;
+  inactive: number;
+}
+
 export type DirectorySort = 'id' | 'name' | 'department' | 'jobTitle';
 
 export interface DirectoryFilters {

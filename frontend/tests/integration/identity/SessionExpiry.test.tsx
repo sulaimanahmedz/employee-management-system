@@ -19,6 +19,7 @@ it('removes loaded employee content on a cross-tab notification without requesti
   const fetcher = vi.fn(async (url: string) => {
     if (url.endsWith('/csrf')) return Response.json({headerName:'X-CSRF-TOKEN',token:'synthetic'});
     if (url.endsWith('/session')) return Response.json({login:'synthetic-hr',authorities:['ROLE_HR']});
+    if (url.endsWith('/employees/departments')) return Response.json([]);
     return Response.json({items:[],page:0,size:10,totalPages:0,totalElements:0,totalEmployees:0,activeEmployees:0,departments:0});
   });
   vi.stubGlobal('fetch',fetcher); render(<AuthShell />);
