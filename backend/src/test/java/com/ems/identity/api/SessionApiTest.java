@@ -1,6 +1,7 @@
 package com.ems.identity.api;
 
 import com.ems.identity.entity.AccountRole;
+import com.ems.identity.entity.SecurityEvent;
 import com.ems.identity.repository.AccountRepository;
 import com.ems.identity.service.AccountService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -245,6 +246,20 @@ class SessionApiTest {
     }
 
 
+    @Test void invalidInitialPasswordsCreateNoAccountOrSuccessAuditBeforeCorrection() throws Exception {
+        var admin=login("test-admin");long actor=accounts.findIdentity("test-admin").orElseThrow().id();long before=repository.count();
+        for(String password:new String[]{"short","😀".repeat(19)," ".repeat(15)}) {
+            String body=json.writeValueAsString(java.util.Map.of("login","password-validation","password",password,"role","EMPLOYEE"));
+            mvc.perform(post("/api/v1/admin/accounts").session(admin).with(csrf()).contentType("application/json").content(body)).andExpect(status().isBadRequest());
+            assertEquals(before,repository.count());assertTrue(accounts.findIdentity("password-validation").isEmpty());
+            assertTrue(audit.list(0,SecurityEvent.Action.ACCOUNT_CREATED,null,actor).isEmpty());
+        }
+        String password="😀".repeat(18);
+        String body=json.writeValueAsString(java.util.Map.of("login","password-validation","password",password,"role","EMPLOYEE"));
+        mvc.perform(post("/api/v1/admin/accounts").session(admin).with(csrf()).contentType("application/json").content(body)).andExpect(status().isCreated());
+        assertEquals(before+1,repository.count());assertEquals(1,audit.list(0,SecurityEvent.Action.ACCOUNT_CREATED,null,actor).size());
+        mvc.perform(post("/api/v1/auth/login").with(csrf()).param("username","password-validation").param("password",password)).andExpect(status().isNoContent());
+    }
     @Test void administratorCreationAuditUsesSessionActorAndRejectedRequestsCreateNoEvent() throws Exception {
         var admin=login("test-admin");
         long actor=accounts.findIdentity("test-admin").orElseThrow().id();

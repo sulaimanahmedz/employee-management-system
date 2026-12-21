@@ -50,3 +50,14 @@ it.each(['EMPLOYEE', 'MANAGER'])('submits the explicit %s selection without chan
   const request=vi.mocked(api).mock.calls[0][1]!;
   expect(JSON.parse(request.body as string)).toEqual({login:'synthetic-new',password:'Synthetic secure password!',role});
 });
+
+it('retains invalid initial-password drafts and clears stale success without an API request', async () => {
+  vi.mocked(api).mockResolvedValueOnce({id:7,login:'synthetic-new',role:'EMPLOYEE'});
+  render(<AccountProvisioning/>);const user=await fill();await user.click(screen.getByRole('button',{name:'Create account'}));await screen.findByRole('status');
+  await user.type(screen.getByLabelText('Account login'),'synthetic-corrected');await user.selectOptions(screen.getByLabelText('Account role'),'HR');
+  for(const password of ['short','😀'.repeat(19),' '.repeat(15)]) {
+    fireEvent.change(screen.getByLabelText('Initial password'),{target:{value:password}});fireEvent.submit(screen.getByRole('form',{name:'Create account'}));
+    expect(screen.getByRole('alert').textContent).toContain('has not been submitted');expect(screen.queryByRole('status')).toBeNull();expect(api).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText('Initial password') as HTMLInputElement).value).toBe(password);expect((screen.getByLabelText('Account login') as HTMLInputElement).value).toBe('synthetic-corrected');expect((screen.getByLabelText('Account role') as HTMLSelectElement).value).toBe('HR');
+  }
+});
