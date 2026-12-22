@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { listEmployees, createEmployee, getEmployee, updateEmployee, searchEmployees, getEmploymentHistory, getDepartmentHeadcounts } from '../../../src/features/employees/api';
+import { listEmployees, createEmployee, getEmployee, updateEmployee, searchEmployees, getEmploymentHistory, getDepartmentHeadcounts, getUpcomingLeave } from '../../../src/features/employees/api';
 import type { EmployeeInput } from '../../../src/features/employees/types';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -54,4 +54,13 @@ it('requests organization-wide department headcounts with a cancellation signal'
   const signal = new AbortController().signal;
   expect(await getDepartmentHeadcounts(signal)).toEqual(rows);
   expect(fetcher).toHaveBeenLastCalledWith('/api/v1/employees/departments', expect.objectContaining({ signal }));
+});
+
+it('requests a page of organization-wide upcoming leave for a reference date', async () => {
+  const leave = { asOf: '2026-12-22', through: '2027-01-05', items: [], page: 0, totalPages: 0, totalElements: 0 };
+  const fetcher = vi.fn().mockImplementation(async () => new Response(JSON.stringify(leave)));
+  vi.stubGlobal('fetch', fetcher);
+  const signal = new AbortController().signal;
+  expect(await getUpcomingLeave('2026-12-22', 3, signal)).toEqual(leave);
+  expect(fetcher).toHaveBeenLastCalledWith('/api/v1/employees/leave-requests/upcoming?asOf=2026-12-22&page=3', expect.objectContaining({ signal }));
 });

@@ -5,15 +5,20 @@ import com.ems.employee.repository.EmployeeRepository;
 import com.ems.leave.dto.LeaveRequestInput;
 import com.ems.leave.dto.LeaveRequestResponse;
 import com.ems.leave.dto.LeaveSummaryResponse;
+import com.ems.leave.dto.UpcomingLeaveResponse;
 import com.ems.leave.entity.LeaveRequest;
 import com.ems.leave.repository.LeaveRequestRepository;
 import com.ems.leave.repository.PendingLeaveTotal;
+import com.ems.leave.repository.UpcomingLeave;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -30,8 +35,21 @@ public class LeaveRequestService {
     private final EmployeeRepository employees;
     private final LeaveRequestRepository requests;
     private final EntityManager entityManager;
+    private final Clock clock;
+    /** Upcoming leave covers the reference date through this many following days. */
+    public static final int UPCOMING_DAYS = 14;
+    private static final LocalDate EARLIEST_REFERENCE = LocalDate.of(1, 1, 1);
+    private static final LocalDate LATEST_REFERENCE = LocalDate.of(9999, 12, 31);
+    @Autowired
     public LeaveRequestService(EmployeeRepository employees, LeaveRequestRepository requests, EntityManager entityManager) {
-        this.employees = employees; this.requests = requests; this.entityManager = entityManager;
+        this(employees, requests, entityManager, Clock.systemUTC());
+    }
+    public LeaveRequestService(EmployeeRepository employees, LeaveRequestRepository requests, EntityManager entityManager, Clock clock) {
+        this.employees = employees; this.requests = requests; this.entityManager = entityManager; this.clock = clock;
+    }
+    private static void requireValidPage(int page) {
+        if (page < 0 || (long) page * 10 > Integer.MAX_VALUE)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid leave request page");
     }
     private void requireEmployee(Long id) {
         if (!employees.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found");
@@ -48,8 +66,7 @@ public class LeaveRequestService {
     }
     public LeaveRequestResponse.Page list(Long employeeId, int page, LeaveRequest.Status status, LocalDate from, LocalDate to, LeaveRequest.Type type) {
         requireEmployee(employeeId);
-        if (page < 0 || (long) page * 10 > Integer.MAX_VALUE)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid leave request page");
+        requireValidPage(page);
         if (from != null && to != null && to.isBefore(from))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filter end date must be on or after filter start date");
         Specification<LeaveRequest> filter = (root, query, cb) -> cb.equal(root.get("employee").get("id"), employeeId);
@@ -71,6 +88,23 @@ public class LeaveRequestService {
             return total == null ? new LeaveSummaryResponse.TypeTotal(type, 0, 0)
                 : new LeaveSummaryResponse.TypeTotal(type, total.getRequests(), total.getCalendarDays());
         }).toList());
+    }
+    /** Pending leave of all employees overlapping the reference date and the following days; asOf defaults to the current UTC date. */
+    public UpcomingLeaveResponse upcoming(LocalDate asOf, int page) {
+        requireValidPage(page);
+        LocalDate reference = asOf == null ? LocalDate.now(clock) : asOf;
+        if (reference.isBefore(EARLIEST_REFERENCE) || reference.isAfter(LATEST_REFERENCE))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Leave date must be between 0001-01-01 and 9999-12-31");
+        LocalDate through = reference.plusDays(UPCOMING_DAYS);
+        var result = requests.overlapping(LeaveRequest.Status.PENDING, reference, through, PageRequest.of(page, 10));
+        return new UpcomingLeaveResponse(reference, through,
+            result.getContent().stream().map(leave -> upcomingItem(leave, reference)).toList(),
+            page, result.getTotalPages(), result.getTotalElements());
+    }
+    private static UpcomingLeaveResponse.Item upcomingItem(UpcomingLeave leave, LocalDate reference) {
+        return new UpcomingLeaveResponse.Item(leave.getRequestId(), leave.getEmployeeId(), leave.getFirstName(), leave.getLastName(),
+            leave.getDepartment(), leave.getType(), leave.getStartOn(), leave.getEndOn(),
+            ChronoUnit.DAYS.between(leave.getStartOn(), leave.getEndOn()) + 1, !leave.getStartOn().isAfter(reference));
     }
     public LeaveRequestResponse get(Long employeeId, Long requestId) {
         requireEmployee(employeeId); return LeaveRequestResponse.from(request(employeeId, requestId));
