@@ -30,6 +30,15 @@ export interface DepartmentHeadcount {
   inactive: number;
 }
 
+/** Pending leave across all employees overlapping asOf through "through" (inclusive); started means under way on asOf. */
+export interface UpcomingLeavePage {
+  asOf: string;
+  through: string;
+  items: { requestId: number; employeeId: number; firstName: string; lastName: string; department: string;
+    type: 'ANNUAL' | 'PERSONAL' | 'UNPAID'; startOn: string; endOn: string; calendarDays: number; started: boolean }[];
+  page: number; totalPages: number; totalElements: number;
+}
+
 export type DirectorySort = 'id' | 'name' | 'department' | 'jobTitle';
 
 export interface DirectoryFilters {

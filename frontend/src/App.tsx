@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import DepartmentHeadcounts from './features/employees/DepartmentHeadcounts';
 import EmployeeProfile from './features/employees/EmployeeProfile';
+import UpcomingLeave from './features/employees/UpcomingLeave';
 import { createEmployee, searchEmployees } from './features/employees/api';
 import type { EmployeeDirectory, EmployeeInput, DirectoryFilters, DirectorySort } from './features/employees/types';
 
@@ -80,6 +81,10 @@ export default function App() {
     setFilters(defaultFilters);
   }
 
+  function openProfile(employeeId: number) {
+    setShowForm(false); setNotice(''); setSelectedId(employeeId);
+  }
+
   const employees = directory?.items ?? [];
 
   return <div className="shell">
@@ -98,6 +103,7 @@ export default function App() {
         <button disabled={saving}>{saving ? 'Saving…' : 'Save employee'}</button>
       </form></section>}
       <DepartmentHeadcounts refreshKey={reload} />
+      <UpcomingLeave refreshKey={reload} disabled={saving} onSelect={openProfile} />
       <section className="panel" id="directory">
         <h2>Employee directory</h2>
         <form className="directory-filters" onSubmit={applyFilters} aria-label="Filter employee directory">
@@ -135,7 +141,7 @@ export default function App() {
         </div>}
         {loading ? <p role="status">Loading employees…</p> : directoryError ? <p className="empty">Directory unavailable. Retry to load employees.</p> : employees.length === 0 ? <div className="empty"><h3>{directory?.totalEmployees === 0 ? 'Your directory starts here' : 'No employees match your filters'}</h3><p>{directory?.totalEmployees === 0 ? 'Add your first employee to start building your team directory.' : 'Try a different search or clear the filters.'}</p></div> : <div className="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Job title</th><th>Status</th></tr></thead><tbody>{employees.map(employee => <tr key={employee.id}><td className="employee-name"><button type="button" className="profile-link" disabled={saving}
           aria-label={`View profile for ${employee.firstName} ${employee.lastName}`}
-          onClick={() => { setShowForm(false); setNotice(''); setSelectedId(employee.id); }}>
+          onClick={() => openProfile(employee.id)}>
           {employee.firstName} {employee.lastName}</button></td><td>{employee.email}</td><td>{employee.department}</td><td>{employee.jobTitle}</td><td><span className={`badge ${employee.status.toLowerCase()}`}>{employee.status.replace('_', ' ')}</span></td></tr>)}</tbody></table></div>}
         {!loading && directory && <div className="directory-pagination">
           <p role="status">{directory.totalElements === 0 ? '0 results' :
