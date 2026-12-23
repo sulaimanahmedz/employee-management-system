@@ -3,9 +3,12 @@ package com.ems.document.service;
 import com.ems.document.dto.DocumentExpirySummaryResponse;
 import com.ems.document.dto.DocumentRequest;
 import com.ems.document.dto.DocumentResponse;
+import com.ems.document.dto.ExpiringDocumentResponse;
 import com.ems.document.entity.EmployeeDocument;
 import com.ems.document.repository.EmployeeDocumentRepository;
+import com.ems.document.repository.ExpiringDocument;
 import com.ems.employee.entity.Employee;
+import com.ems.employee.entity.EmployeeStatus;
 import com.ems.employee.repository.EmployeeRepository;
 
 import java.time.Clock;
@@ -13,6 +16,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
@@ -37,6 +41,17 @@ public class EmployeeDocumentService {
         this.documents = documents;
         this.clock = clock;
     }
+    private static void requireValidPage(int page) {
+        if (page < 0 || (long) page * 10 > Integer.MAX_VALUE)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid document page");
+    }
+    /** The requested date, or the current UTC date when absent; label names the date in the error. */
+    private LocalDate referenceDate(LocalDate asOf, String label) {
+        LocalDate reference = asOf == null ? LocalDate.now(clock) : asOf;
+        if (reference.isBefore(EARLIEST_REFERENCE) || reference.isAfter(LATEST_REFERENCE))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + " must be between 0001-01-01 and 9999-12-31");
+        return reference;
+    }
     private Employee employee(Long id) {
         return employees.findById(id).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
@@ -47,8 +62,7 @@ public class EmployeeDocumentService {
     }
     public DocumentResponse.Page page(Long employeeId, int page, java.time.LocalDate expiresBy, EmployeeDocument.Category category, String searchText) {
         employee(employeeId);
-        if (page < 0 || (long) page * 10 > Integer.MAX_VALUE)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid document page");
+        requireValidPage(page);
         if (searchText.length() > 150) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Document search must be at most 150 characters");
         }
@@ -70,13 +84,26 @@ public class EmployeeDocumentService {
     /** Counts all of the employee's documents by expiry status; asOf defaults to the current UTC date. */
     public DocumentExpirySummaryResponse expirySummary(Long employeeId, LocalDate asOf) {
         employee(employeeId);
-        LocalDate reference = asOf == null ? LocalDate.now(clock) : asOf;
-        if (reference.isBefore(EARLIEST_REFERENCE) || reference.isAfter(LATEST_REFERENCE))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Summary date must be between 0001-01-01 and 9999-12-31");
+        LocalDate reference = referenceDate(asOf, "Summary date");
         LocalDate dueBy = reference.plusDays(DUE_SOON_DAYS);
         var counts = documents.expiryCounts(employeeId, reference, dueBy);
         return DocumentExpirySummaryResponse.of(reference, dueBy, counts.getTotal(), counts.getNoExpiryDate(),
             counts.getExpired(), counts.getDueSoon());
+    }
+    /** Expired and due-soon records of all employees who are not inactive; asOf defaults to the current UTC date. */
+    public ExpiringDocumentResponse expiring(LocalDate asOf, int page) {
+        requireValidPage(page);
+        LocalDate reference = referenceDate(asOf, "Expiry reference date");
+        LocalDate dueBy = reference.plusDays(DUE_SOON_DAYS);
+        var result = documents.expiringBy(dueBy, EmployeeStatus.INACTIVE, PageRequest.of(page, 10));
+        return new ExpiringDocumentResponse(reference, dueBy,
+            result.getContent().stream().map(document -> expiringItem(document, reference)).toList(),
+            page, result.getTotalPages(), result.getTotalElements());
+    }
+    private static ExpiringDocumentResponse.Item expiringItem(ExpiringDocument document, LocalDate reference) {
+        return new ExpiringDocumentResponse.Item(document.getDocumentId(), document.getEmployeeId(), document.getFirstName(),
+            document.getLastName(), document.getDepartment(), document.getName(), document.getCategory(),
+            document.getExpiresOn(), document.getExpiresOn().isBefore(reference));
     }
     @Transactional
     public DocumentResponse create(Long employeeId, DocumentRequest request) {

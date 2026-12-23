@@ -1,5 +1,5 @@
 import { api } from '../../lib/api';
-import type { Employee, EmployeeInput, EmployeeDirectory, DirectoryFilters, DepartmentHeadcount, UpcomingLeavePage } from './types';
+import type { Employee, EmployeeInput, EmployeeDirectory, DirectoryFilters, DepartmentHeadcount, ExpiringDocumentsPage, UpcomingLeavePage } from './types';
 
 export const listEmployees = (signal?: AbortSignal) => api<Employee[]>('/api/v1/employees', { signal });
 export const createEmployee = (employee: EmployeeInput) => api<Employee>('/api/v1/employees', {
@@ -26,6 +26,9 @@ export const getDepartmentHeadcounts = (signal?: AbortSignal) =>
 
 export const getUpcomingLeave = (asOf: string, page: number, signal?: AbortSignal) =>
   api<UpcomingLeavePage>(`/api/v1/employees/leave-requests/upcoming?asOf=${asOf}&page=${page}`, { signal });
+
+export const getExpiringDocuments = (asOf: string, page: number, signal?: AbortSignal) =>
+  api<ExpiringDocumentsPage>(`/api/v1/employees/documents/expiring?asOf=${asOf}&page=${page}`, { signal });
 
 export const getEmploymentHistory = (id: number, page: number, signal?: AbortSignal,
   kind: '' | import('./types').EmploymentHistoryPage['items'][number]['kind'] = '') =>

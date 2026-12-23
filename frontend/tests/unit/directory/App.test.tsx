@@ -8,6 +8,7 @@ vi.mock('../../../src/features/employees/api', () => ({ searchEmployees: vi.fn()
 vi.mock('../../../src/features/employees/EmployeeProfile', () => ({ default: ({ employeeId, onBack, onSaved }: { employeeId: number; onBack: () => void; onSaved: () => void }) => <section><h1>Profile {employeeId}</h1><button onClick={onSaved}>Save profile fixture</button><button onClick={onBack}>Back fixture</button></section> }));
 vi.mock('../../../src/features/employees/DepartmentHeadcounts', () => ({ default: ({ refreshKey }: { refreshKey: number }) => <p>Headcount fixture {refreshKey}</p> }));
 vi.mock('../../../src/features/employees/UpcomingLeave', () => ({ default: ({ refreshKey, disabled, onSelect }: { refreshKey: number; disabled: boolean; onSelect: (id: number) => void }) => <button disabled={disabled} onClick={() => onSelect(42)}>Leave fixture {refreshKey}</button> }));
+vi.mock('../../../src/features/employees/ExpiringDocuments', () => ({ default: ({ refreshKey, disabled, onSelect }: { refreshKey: number; disabled: boolean; onSelect: (id: number) => void }) => <button disabled={disabled} onClick={() => onSelect(43)}>Documents fixture {refreshKey}</button> }));
 const load = vi.mocked(searchEmployees), create = vi.mocked(createEmployee);
 const employee = { id: 7, firstName: 'Synthetic', lastName: 'Employee', email: 'synthetic@example.com', department: 'IT', jobTitle: 'Engineer', status: 'ACTIVE' as const };
 const empty: EmployeeDirectory = { items: [], page: 0, size: 10, totalPages: 0, totalElements: 0, totalEmployees: 0, activeEmployees: 0, departments: 0 };
@@ -77,6 +78,25 @@ it('blocks opening a profile from upcoming leave while an employee is being save
   await user.click(button('Save employee')); expect((button('Leave fixture 0') as HTMLButtonElement).disabled).toBe(true);
   finish(employee); await screen.findByText('Employee added successfully.');
   await waitFor(() => expect((button('Leave fixture 1') as HTMLButtonElement).disabled).toBe(false));
+});
+it('opens a profile from expiring documents, closing the add form, and refreshes expiring documents with the directory', async () => {
+  load.mockRejectedValueOnce(new Error('Directory down')).mockResolvedValue(populated); const user = userEvent.setup(); render(<App />);
+  await screen.findByRole('alert'); expect(button('Documents fixture 0')).toBeTruthy();
+  await user.click(button('Retry directory')); await screen.findByText('Synthetic Employee');
+  await user.click(button('+ Add employee')); await user.click(button('Documents fixture 1'));
+  expect(screen.getByRole('heading', { name: 'Profile 43' })).toBeTruthy(); expect(screen.queryByText(/Documents fixture/)).toBeNull();
+  await user.click(button('Back fixture')); await screen.findByText('Synthetic Employee');
+  expect(button('Documents fixture 1')).toBeTruthy(); expect(screen.queryByLabelText('First name')).toBeNull();
+});
+it('blocks opening a profile from expiring documents while an employee is being saved', async () => {
+  load.mockResolvedValue(populated); let finish!: (value: typeof employee) => void;
+  create.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })); const user = userEvent.setup(); render(<App />);
+  await screen.findByText('Synthetic Employee'); await user.click(button('+ Add employee'));
+  for (const [label, value] of [['First name', 'A'], ['Last name', 'B'], ['Work email', 'a@example.com'], ['Department', 'IT'], ['Job title', 'QA']])
+    await user.type(screen.getByLabelText(label), value);
+  await user.click(button('Save employee')); expect((button('Documents fixture 0') as HTMLButtonElement).disabled).toBe(true);
+  finish(employee); await screen.findByText('Employee added successfully.');
+  await waitFor(() => expect((button('Documents fixture 1') as HTMLButtonElement).disabled).toBe(false));
 });
 it('ignores an abandoned directory failure and displays a fallback error for an active request', async () => {
   let reject!: (reason: unknown) => void;
