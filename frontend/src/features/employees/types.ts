@@ -39,6 +39,15 @@ export interface UpcomingLeavePage {
   page: number; totalPages: number; totalElements: number;
 }
 
+/** Document records expiring on or before dueBy for employees who are not inactive; expired means before asOf. */
+export interface ExpiringDocumentsPage {
+  asOf: string;
+  dueBy: string;
+  items: { documentId: number; employeeId: number; firstName: string; lastName: string; department: string;
+    name: string; category: 'CONTRACT' | 'CERTIFICATE' | 'OTHER'; expiresOn: string; expired: boolean }[];
+  page: number; totalPages: number; totalElements: number;
+}
+
 export type DirectorySort = 'id' | 'name' | 'department' | 'jobTitle';
 
 export interface DirectoryFilters {
