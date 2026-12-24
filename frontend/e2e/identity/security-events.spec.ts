@@ -7,7 +7,8 @@ test.describe('Administrative security event review',()=>{
   const csrf=await(await context.request.get('/api/v1/auth/csrf')).json();
   const login=`audit-reader-${info.project.name}`;
   const created=await context.request.post('/api/v1/admin/accounts',{headers:{[csrf.headerName]:csrf.token},data:{login,password:process.env.EMS_E2E_PASSWORD!,role:'EMPLOYEE'}});expect(created.status()).toBe(201);const account=await created.json();
-  for(let i=0;i<21;i++)expect((await context.request.put(`/api/v1/admin/accounts/${account.id}`,{headers:{[csrf.headerName]:csrf.token},data:{role:'EMPLOYEE',enabled:i%2===0}})).status()).toBe(200);
+  // Two full pages plus one event, so paging never depends on events left by earlier tests.
+  for(let i=0;i<41;i++)expect((await context.request.put(`/api/v1/admin/accounts/${account.id}`,{headers:{[csrf.headerName]:csrf.token},data:{role:'EMPLOYEE',enabled:i%2===0}})).status()).toBe(200);
   const first=await(await context.request.get('/api/v1/admin/audit?page=0')).json();const second=await(await context.request.get('/api/v1/admin/audit?page=1')).json();
   expect((await context.request.get('/api/v1/admin/audit?page=-1')).status()).toBe(400);
   const review=page.getByRole('region',{name:'Security event review'});
