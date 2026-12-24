@@ -1,5 +1,6 @@
 package com.ems.onboarding.repository;
 
+import com.ems.employee.entity.EmployeeStatus;
 import com.ems.onboarding.entity.OnboardingTask;
 
 import java.time.LocalDate;
@@ -31,4 +32,13 @@ public interface OnboardingTaskRepository extends JpaRepository<OnboardingTask, 
         """)
     OnboardingDeadlineCounts deadlineCounts(@Param("employeeId") Long employeeId, @Param("asOf") LocalDate asOf,
         @Param("dueBy") LocalDate dueBy);
+    /** Open tasks due on or before dueBy for employees without the excluded status, earliest due date first, then ID. */
+    @Query("""
+        select t.id as taskId, e.id as employeeId, e.firstName as firstName, e.lastName as lastName,
+            e.department as department, t.title as title, t.owner as owner, t.dueOn as dueOn
+        from OnboardingTask t join t.employee e
+        where t.completed = false and t.dueOn <= :dueBy and e.status <> :excluded
+        order by t.dueOn, t.id""")
+    Page<DueOnboardingTask> openDueBy(@Param("dueBy") LocalDate dueBy, @Param("excluded") EmployeeStatus excluded,
+        Pageable pageable);
 }

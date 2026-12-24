@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import DepartmentHeadcounts from './features/employees/DepartmentHeadcounts';
+import DueOnboardingTasks from './features/employees/DueOnboardingTasks';
 import EmployeeProfile from './features/employees/EmployeeProfile';
 import ExpiringDocuments from './features/employees/ExpiringDocuments';
 import UpcomingLeave from './features/employees/UpcomingLeave';
@@ -106,6 +107,7 @@ export default function App() {
       <DepartmentHeadcounts refreshKey={reload} />
       <UpcomingLeave refreshKey={reload} disabled={saving} onSelect={openProfile} />
       <ExpiringDocuments refreshKey={reload} disabled={saving} onSelect={openProfile} />
+      <DueOnboardingTasks refreshKey={reload} disabled={saving} onSelect={openProfile} />
       <section className="panel" id="directory">
         <h2>Employee directory</h2>
         <form className="directory-filters" onSubmit={applyFilters} aria-label="Filter employee directory">
