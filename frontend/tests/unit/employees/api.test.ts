@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { listEmployees, createEmployee, getEmployee, updateEmployee, searchEmployees, getEmploymentHistory, getDepartmentHeadcounts, getUpcomingLeave, getExpiringDocuments } from '../../../src/features/employees/api';
+import { listEmployees, createEmployee, getEmployee, updateEmployee, searchEmployees, getEmploymentHistory, getDepartmentHeadcounts, getUpcomingLeave, getExpiringDocuments, getDueOnboardingTasks } from '../../../src/features/employees/api';
 import type { EmployeeInput } from '../../../src/features/employees/types';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -72,4 +72,13 @@ it('requests a page of organization-wide expiring documents for a reference date
   const signal = new AbortController().signal;
   expect(await getExpiringDocuments('2026-12-23', 2, signal)).toEqual(documents);
   expect(fetcher).toHaveBeenLastCalledWith('/api/v1/employees/documents/expiring?asOf=2026-12-23&page=2', expect.objectContaining({ signal }));
+});
+
+it('requests a page of organization-wide due onboarding tasks for a reference date', async () => {
+  const tasks = { asOf: '2026-12-24', dueBy: '2026-12-31', items: [], page: 0, totalPages: 0, totalElements: 0 };
+  const fetcher = vi.fn().mockImplementation(async () => new Response(JSON.stringify(tasks)));
+  vi.stubGlobal('fetch', fetcher);
+  const signal = new AbortController().signal;
+  expect(await getDueOnboardingTasks('2026-12-24', 4, signal)).toEqual(tasks);
+  expect(fetcher).toHaveBeenLastCalledWith('/api/v1/employees/onboarding-tasks/due?asOf=2026-12-24&page=4', expect.objectContaining({ signal }));
 });

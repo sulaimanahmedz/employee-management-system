@@ -48,6 +48,15 @@ export interface ExpiringDocumentsPage {
   page: number; totalPages: number; totalElements: number;
 }
 
+/** Open onboarding tasks due on or before dueBy for employees who are not inactive; overdue means before asOf. */
+export interface DueOnboardingTasksPage {
+  asOf: string;
+  dueBy: string;
+  items: { taskId: number; employeeId: number; firstName: string; lastName: string; department: string;
+    title: string; owner: string; dueOn: string; overdue: boolean }[];
+  page: number; totalPages: number; totalElements: number;
+}
+
 export type DirectorySort = 'id' | 'name' | 'department' | 'jobTitle';
 
 export interface DirectoryFilters {
