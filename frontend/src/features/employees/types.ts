@@ -62,6 +62,8 @@ export type DirectorySort = 'id' | 'name' | 'department' | 'jobTitle';
 export interface DirectoryFilters {
   q: string;
   status: '' | Employee['status'];
+  /** One stored department name matched exactly; empty means every department. */
+  department: string;
   size: number;
   sortBy: DirectorySort;
   direction: 'asc' | 'desc';

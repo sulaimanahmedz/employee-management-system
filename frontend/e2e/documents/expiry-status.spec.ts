@@ -39,6 +39,8 @@ test.describe('Document expiry status', () => {
       await expect(section.getByText('No document metadata matches these filters.')).toBeVisible();
       await expectCounts('1 record', '2 records', '1 record', '1 record', '5 records');
       await section.getByRole('button', { name: 'Clear document filters', exact: true }).click();
+      // The add form is locked while the register reloads; wait for the unfiltered list before typing.
+      await expect(section.getByText('Expired visa', { exact: true })).toBeVisible();
 
       await section.getByLabel('Document name', { exact: true }).fill('Lapsed certificate');
       await section.getByLabel('Expiry date (optional)', { exact: true }).fill(day(-400));

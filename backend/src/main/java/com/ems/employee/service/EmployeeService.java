@@ -34,13 +34,19 @@ public class EmployeeService {
     public List<EmployeeResponse> list() {
         return repository.findAll(Sort.by("id")).stream().map(EmployeeResponse::from).toList();
     }
-    public EmployeeDirectoryResponse directory(String query, EmployeeStatus status, int page, int size, String sortBy, String direction) {
+    /** Department matches one stored name exactly, as departmentHeadcounts groups it; blank applies no department filter. */
+    public EmployeeDirectoryResponse directory(String query, EmployeeStatus status, String department,
+                                               int page, int size, String sortBy, String direction) {
         if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Page must be non-negative, size must be 1 to 100, and the page offset must fit a signed integer");
         }
         if (query.length() > 200) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search must be at most 200 characters");
+        }
+        String departmentName = department.strip();
+        if (departmentName.length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Department must be at most 100 characters");
         }
         Sort order = directoryOrder(sortBy, direction);
         String term = query.strip().toLowerCase(Locale.ROOT);
@@ -53,8 +59,10 @@ public class EmployeeService {
                 builder.greaterThan(builder.locate(builder.lower(root.<String>get("department")), term), 0),
                 builder.greaterThan(builder.locate(builder.lower(root.<String>get("jobTitle")), term), 0)
             );
-            return status == null ? textMatch :
+            var statusMatch = status == null ? textMatch :
                 builder.and(textMatch, builder.equal(root.get("status"), status));
+            return departmentName.isEmpty() ? statusMatch :
+                builder.and(statusMatch, builder.equal(root.get("department"), departmentName));
         };
         var result = repository.findAll(matching, PageRequest.of(page, size, order));
         return new EmployeeDirectoryResponse(

@@ -4,8 +4,14 @@ import type { DepartmentHeadcount } from './types';
 
 const employees = (value: number) => `${value} employee${value === 1 ? '' : 's'}`;
 
-/** Organization-wide headcount per department. Independent of directory filters; refreshKey reloads after changes. */
-export default function DepartmentHeadcounts({ refreshKey }: { refreshKey: number }) {
+interface Props {
+  refreshKey: number;
+  disabled: boolean;
+  onSelect: (department: string) => void;
+}
+
+/** Organization-wide headcount per department. Independent of directory filters; refreshKey reloads after changes. Selecting a row filters the directory. */
+export default function DepartmentHeadcounts({ refreshKey, disabled, onSelect }: Props) {
   const [rows, setRows] = useState<DepartmentHeadcount[] | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -27,10 +33,13 @@ export default function DepartmentHeadcounts({ refreshKey }: { refreshKey: numbe
       : <>
         <p className="muted">Every employee in the organization grouped by department name exactly as stored, regardless of the
           directory filters below. Names that differ only by capitalization are counted separately.</p>
+        <p className="muted" id="department-headcount-hint">Select a department to list its employees in the directory below.</p>
         <div className="table-wrap"><table aria-label="Employees by department">
           <thead><tr><th scope="col">Department</th><th scope="col">Total</th><th scope="col">Active</th><th scope="col">On leave</th><th scope="col">Inactive</th></tr></thead>
           <tbody>{rows.map(row => <tr key={row.department}>
-            <th scope="row">{row.department}</th>
+            <th scope="row"><button type="button" className="profile-link" disabled={disabled}
+              aria-describedby="department-headcount-hint"
+              onClick={() => onSelect(row.department)}>{row.department}</button></th>
             <td aria-label={`${row.department} total: ${employees(row.total)}`}>{row.total}</td>
             <td aria-label={`${row.department} active: ${employees(row.active)}`}>{row.active}</td>
             <td aria-label={`${row.department} on leave: ${employees(row.onLeave)}`}>{row.onLeave}</td>
