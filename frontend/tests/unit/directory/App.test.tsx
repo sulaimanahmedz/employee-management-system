@@ -6,7 +6,7 @@ import { searchEmployees, createEmployee } from '../../../src/features/employees
 import type { EmployeeDirectory } from '../../../src/features/employees/types';
 vi.mock('../../../src/features/employees/api', () => ({ searchEmployees: vi.fn(), createEmployee: vi.fn() }));
 vi.mock('../../../src/features/employees/EmployeeProfile', () => ({ default: ({ employeeId, onBack, onSaved }: { employeeId: number; onBack: () => void; onSaved: () => void }) => <section><h1>Profile {employeeId}</h1><button onClick={onSaved}>Save profile fixture</button><button onClick={onBack}>Back fixture</button></section> }));
-vi.mock('../../../src/features/employees/DepartmentHeadcounts', () => ({ default: ({ refreshKey }: { refreshKey: number }) => <p>Headcount fixture {refreshKey}</p> }));
+vi.mock('../../../src/features/employees/DepartmentHeadcounts', () => ({ default: ({ refreshKey, disabled, onSelect }: { refreshKey: number; disabled: boolean; onSelect: (department: string) => void }) => <><p>Headcount fixture {refreshKey}</p><button disabled={disabled} onClick={() => onSelect('R&D')}>Department fixture</button></> }));
 vi.mock('../../../src/features/employees/UpcomingLeave', () => ({ default: ({ refreshKey, disabled, onSelect }: { refreshKey: number; disabled: boolean; onSelect: (id: number) => void }) => <button disabled={disabled} onClick={() => onSelect(42)}>Leave fixture {refreshKey}</button> }));
 vi.mock('../../../src/features/employees/ExpiringDocuments', () => ({ default: ({ refreshKey, disabled, onSelect }: { refreshKey: number; disabled: boolean; onSelect: (id: number) => void }) => <button disabled={disabled} onClick={() => onSelect(43)}>Documents fixture {refreshKey}</button> }));
 vi.mock('../../../src/features/employees/DueOnboardingTasks', () => ({ default: ({ refreshKey, disabled, onSelect }: { refreshKey: number; disabled: boolean; onSelect: (id: number) => void }) => <button disabled={disabled} onClick={() => onSelect(44)}>Onboarding fixture {refreshKey}</button> }));
@@ -26,9 +26,9 @@ it('applies trimmed search, status, size and sorting, then clears all filters', 
   await user.selectOptions(screen.getByLabelText('Sort employees by'), 'department');
   await user.selectOptions(screen.getByLabelText('Sort direction'), 'desc');
   await user.click(button('Apply filters'));
-  await waitFor(() => expect(load).toHaveBeenLastCalledWith({ q: 'Engineering', status: 'ON_LEAVE', size: 25, sortBy: 'department', direction: 'desc' }, 0, expect.any(AbortSignal)));
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith({ q: 'Engineering', status: 'ON_LEAVE', department: '', size: 25, sortBy: 'department', direction: 'desc' }, 0, expect.any(AbortSignal)));
   expect(screen.getByText(/Sort: Department \(descending\)/)).toBeTruthy();
-  await user.click(button('Clear filters')); await waitFor(() => expect(load).toHaveBeenLastCalledWith({ q: '', status: '', size: 10, sortBy: 'id', direction: 'asc' }, 0, expect.any(AbortSignal)));
+  await user.click(button('Clear filters')); await waitFor(() => expect(load).toHaveBeenLastCalledWith({ q: '', status: '', department: '', size: 10, sortBy: 'id', direction: 'asc' }, 0, expect.any(AbortSignal)));
   expect((screen.getByLabelText('Search employees') as HTMLInputElement).value).toBe('');
 });
 it('navigates pages, recovers from a removed last page and refreshes after a profile save', async () => {
@@ -60,6 +60,44 @@ it('shows the department headcount only in the directory view and refreshes it a
   await user.click(button('Retry directory')); await screen.findByText('Synthetic Employee'); expect(screen.getByText('Headcount fixture 1')).toBeTruthy();
   await user.click(button('View profile for Synthetic Employee')); expect(screen.queryByText(/Headcount fixture/)).toBeNull();
   await user.click(button('Back fixture')); await screen.findByText('Synthetic Employee'); expect(screen.getByText('Headcount fixture 1')).toBeTruthy();
+});
+it('lists a selected department from page one, narrows it with filters and returns to all departments', async () => {
+  load.mockImplementation(async (_filters, page) => ({ ...populated, page, totalPages: 2, totalElements: 11 }));
+  const user = userEvent.setup(); render(<App />); await screen.findByText('Synthetic Employee');
+  expect(screen.queryByRole('button', { name: 'Show all departments' })).toBeNull(); expect(screen.getByText(/Department: All departments/)).toBeTruthy();
+  await user.type(screen.getByLabelText('Search employees'), 'old search'); await user.selectOptions(screen.getByLabelText('Employee status'), 'INACTIVE');
+  await user.selectOptions(screen.getByLabelText('Sort employees by'), 'name'); await user.click(button('Apply filters'));
+  await screen.findByText('Synthetic Employee'); await user.click(button('Next')); await screen.findByText('Page 2 of 2');
+  await user.click(button('Department fixture'));
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith({ q: '', status: '', department: 'R&D', size: 10, sortBy: 'name', direction: 'asc' }, 0, expect.any(AbortSignal)));
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Employee directory' }));
+  expect((screen.getByLabelText('Search employees') as HTMLInputElement).value).toBe(''); expect((screen.getByLabelText('Employee status') as HTMLSelectElement).value).toBe('');
+  expect(screen.getByText(/Department: R&D · Sort: Last name/)).toBeTruthy(); await screen.findByText('Page 1 of 2');
+  await user.type(screen.getByLabelText('Search employees'), 'lead'); await user.click(button('Apply filters'));
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith({ q: 'lead', status: '', department: 'R&D', size: 10, sortBy: 'name', direction: 'asc' }, 0, expect.any(AbortSignal)));
+  await screen.findByText('Synthetic Employee'); await user.click(button('Next')); await screen.findByText('Page 2 of 2');
+  await user.click(button('Show all departments'));
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith({ q: 'lead', status: '', department: '', size: 10, sortBy: 'name', direction: 'asc' }, 0, expect.any(AbortSignal)));
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Employee directory' })); expect(screen.queryByRole('button', { name: 'Show all departments' })).toBeNull();
+});
+it('keeps the department after viewing a profile and removes it with Clear filters', async () => {
+  load.mockResolvedValue(populated); const user = userEvent.setup(); render(<App />); await screen.findByText('Synthetic Employee');
+  await user.click(button('Department fixture')); await screen.findByText('Synthetic Employee');
+  await user.click(button('View profile for Synthetic Employee')); await user.click(button('Back fixture')); await screen.findByText('Synthetic Employee');
+  expect(load.mock.calls.at(-1)![0].department).toBe('R&D'); expect(button('Show all departments')).toBeTruthy();
+  await user.click(button('Clear filters')); await waitFor(() => expect(load.mock.calls.at(-1)![0].department).toBe(''));
+  expect(screen.getByText(/Department: All departments/)).toBeTruthy();
+});
+it('blocks department changes while an employee is being saved', async () => {
+  load.mockResolvedValue(populated); let finish!: (value: typeof employee) => void;
+  create.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })); const user = userEvent.setup(); render(<App />);
+  await screen.findByText('Synthetic Employee'); await user.click(button('Department fixture')); await screen.findByText('Synthetic Employee'); await user.click(button('+ Add employee'));
+  for (const [label, value] of [['First name', 'A'], ['Last name', 'B'], ['Work email', 'a@example.com'], ['Department', 'IT'], ['Job title', 'QA']])
+    await user.type(screen.getByLabelText(label), value);
+  await user.click(button('Save employee'));
+  for (const name of ['Department fixture', 'Show all departments']) expect((button(name) as HTMLButtonElement).disabled).toBe(true);
+  finish(employee); await screen.findByText('Employee added successfully.');
+  await waitFor(() => expect((button('Department fixture') as HTMLButtonElement).disabled).toBe(false));
 });
 it('opens a profile from upcoming leave, closing the add form, and refreshes upcoming leave with the directory', async () => {
   load.mockRejectedValueOnce(new Error('Directory down')).mockResolvedValue(populated); const user = userEvent.setup(); render(<App />);

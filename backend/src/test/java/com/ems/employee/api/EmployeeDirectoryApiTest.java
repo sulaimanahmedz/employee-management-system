@@ -84,6 +84,37 @@ class EmployeeDirectoryApiTest {
             .andExpect(jsonPath("$.departments").value(2));
     }
 
+    @Test void filtersByExactDepartmentAcrossPagesWithoutChangingOverview() throws Exception {
+        mvc.perform(get("/api/v1/employees/directory").param("department", "Engineering").param("size", "1").param("page", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(lastId))
+            .andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.totalPages").value(2))
+            .andExpect(jsonPath("$.totalEmployees").value(3)).andExpect(jsonPath("$.activeEmployees").value(1))
+            .andExpect(jsonPath("$.departments").value(2));
+        mvc.perform(get("/api/v1/employees/directory").param("department", "Engineering").param("status", "ACTIVE"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(firstId));
+        for (String other : new String[] {"engineering", "Engineer", "%", "Unknown"}) {
+            mvc.perform(get("/api/v1/employees/directory").param("department", other))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        }
+        mvc.perform(get("/api/v1/employees/directory").param("department", ""))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3));
+    }
+
+    @Test void rejectsOverlongDepartmentsAndKeepsDepartmentFilterForHumanResourcesOnly() throws Exception {
+        mvc.perform(get("/api/v1/employees/directory").param("department", "x".repeat(100))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/employees/directory").param("department", "x".repeat(101)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value("Department must be at most 100 characters"));
+        var anonymous = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        anonymous.perform(get("/api/v1/employees/directory").param("department", "Engineering")).andExpect(status().isUnauthorized());
+        for (String role : new String[] {"ADMIN", "MANAGER", "EMPLOYEE"})
+            anonymous.perform(get("/api/v1/employees/directory").param("department", "Engineering")
+                .with(com.ems.identity.api.IdentityFixture.role(webContext, role))).andExpect(status().isForbidden());
+    }
+
     @Test void treatsSearchWildcardsAsLiteralText() throws Exception {
         for (String term : new String[] {"%", "_"}) {
             mvc.perform(get("/api/v1/employees/directory").param("q", term))

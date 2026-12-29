@@ -22,9 +22,9 @@ it('uses employee-scoped routes and preserves input and cancellation signals', a
 it('encodes search text, pagination and sort without accidentally injecting filters', async () => {
   const fetcher = vi.fn().mockImplementation(async () => new Response('{"items":[]}'));
   vi.stubGlobal('fetch', fetcher);
-  for (const status of ['', 'ACTIVE'] as const) {
+  for (const [status, department] of [['', ''], ['ACTIVE', 'R&D + 50%']] as const) {
     const signal = new AbortController().signal;
-    await searchEmployees({ q: 'IT & HR+50%', status, size: 20, sortBy: 'name', direction: 'desc' }, 2, signal);
+    await searchEmployees({ q: 'IT & HR+50%', status, department, size: 20, sortBy: 'name', direction: 'desc' }, 2, signal);
     const [path, options] = fetcher.mock.calls.at(-1)!;
     const params = new URL(path, 'http://localhost').searchParams;
     expect(params.get('q')).toBe('IT & HR+50%');
@@ -33,6 +33,7 @@ it('encodes search text, pagination and sort without accidentally injecting filt
     expect(params.get('sortBy')).toBe('name');
     expect(params.get('direction')).toBe('desc');
     expect(params.get('status')).toBe(status || null);
+    expect(params.get('department')).toBe(department || null);
     expect(options.signal).toBe(signal);
   }
 });

@@ -219,6 +219,12 @@ The employee directory shows **Department headcount** between the overview cards
 
 `GET /api/v1/employees/departments` (HR only, like other employee routes) returns an array of `{ department, total, active, onLeave, inactive }`, where `total = active + onLeave + inactive`. Query parameters are ignored. There is no paging: the response has one entry per distinct stored department name. Validation is recorded in the feature PR.
 
+### Filter the directory by department
+
+Select a department name in **Department headcount** to list exactly its employees in the directory. The search text and status filter are cleared so the result count matches that department's **Total**; sort order and rows per page stay as applied, paging restarts and keyboard focus moves to the directory. Search and status can then narrow the list within the department. The applied department appears in the filter summary, is kept when returning from a profile, and is removed by **Show all departments** (keeps search and status) or **Clear filters** (resets everything). Department selection is disabled while an employee is being saved. An employee added to another department is not listed until the department filter is removed.
+
+`GET /api/v1/employees/directory` accepts an optional `department` parameter (HR only, like the rest of the route). It matches one stored department name exactly, including capitalization, after trimming surrounding whitespace, and combines with `q` and `status`. A blank value applies no filter, an unknown name returns an empty page, and more than 100 characters returns 400. Overview totals still cover the whole organization. Validation is recorded in the feature PR.
+
 ### Upcoming leave
 
 The employee directory shows **Upcoming leave** below **Department headcount**: every pending leave request, across all employees, that falls between today and 14 days later (inclusive). Each row gives the employee, department, leave type, dates, length in calendar days, and whether the leave is **Under way** or **Starts later**. Rows are ordered by start date, 10 per page. "Today" is the viewer's local calendar date and the covered period is printed above the rows. Select a name to open that profile. Cancelled requests are excluded; directory search, status, sort and page have no effect. Adding an employee, **Retry directory** and returning from a profile reload the panel. A failed read hides stale rows and offers **Retry upcoming leave**. Requests are recorded, not approved, and employee status is not changed by them.
