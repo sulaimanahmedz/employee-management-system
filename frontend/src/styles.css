@@ -12,6 +12,8 @@
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 700px) { .profile-details { grid-template-columns: 1fr; } }
 
+/* The sidebar note moves down as the page grows; scroll anchoring to it would pull loaded content out of view. */
+aside { overflow-anchor: none; }
 .directory-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
 .directory-filters .search { flex: 1; }
 .directory-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; }

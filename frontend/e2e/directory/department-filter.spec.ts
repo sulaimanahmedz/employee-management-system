@@ -35,6 +35,8 @@ test.describe('Directory department filter', () => {
       await page.getByRole('button', { name: 'Apply filters' }).click();
       await expect(page.getByText('No employees match your filters')).toBeVisible();
 
+      // From the bottom of the page, loading rows must not push the focused heading out of view.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await departmentButton(page, department).click();
       await expect(page.getByText('Showing 1–10 of 11')).toBeVisible();
       const heading = page.getByRole('heading', { name: 'Employee directory' });
