@@ -22,6 +22,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional(readOnly = true)
 public class EmployeeService {
+    /** Largest directory export; a bounded read keeps one request from loading an unlimited number of employees. */
+    static final int EXPORT_LIMIT = 5000;
     private final EmployeeRepository repository;
     private final EmploymentHistoryService history;
     private final jakarta.persistence.EntityManager entityManager;
@@ -41,6 +43,28 @@ public class EmployeeService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Page must be non-negative, size must be 1 to 100, and the page offset must fit a signed integer");
         }
+        var matching = matching(query, status, department);
+        Sort order = directoryOrder(sortBy, direction);
+        var result = repository.findAll(matching, PageRequest.of(page, size, order));
+        return new EmployeeDirectoryResponse(
+            result.getContent().stream().map(EmployeeResponse::from).toList(),
+            result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
+            repository.count(), repository.countByStatus(EmployeeStatus.ACTIVE), repository.countDepartments());
+    }
+
+    /** CSV of every employee matching the directory filters, in directory order; paging does not apply. */
+    public String exportDirectory(String query, EmployeeStatus status, String department, String sortBy, String direction) {
+        var matching = matching(query, status, department);
+        var result = repository.findAll(matching, PageRequest.of(0, EXPORT_LIMIT, directoryOrder(sortBy, direction)));
+        // Refuse rather than return a file that silently omits employees.
+        if (result.getTotalElements() > EXPORT_LIMIT) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An export can contain at most " + EXPORT_LIMIT
+                + " employees, but " + result.getTotalElements() + " match. Narrow the directory filters and try again");
+        }
+        return EmployeeDirectoryCsv.format(result.getContent());
+    }
+
+    private Specification<Employee> matching(String query, EmployeeStatus status, String department) {
         if (query.length() > 200) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search must be at most 200 characters");
         }
@@ -48,9 +72,8 @@ public class EmployeeService {
         if (departmentName.length() > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Department must be at most 100 characters");
         }
-        Sort order = directoryOrder(sortBy, direction);
         String term = query.strip().toLowerCase(Locale.ROOT);
-        Specification<Employee> matching = (root, criteria, builder) -> {
+        return (root, criteria, builder) -> {
             var textMatch = term.isEmpty() ? builder.conjunction() : builder.or(
                 builder.greaterThan(builder.locate(builder.lower(
                     builder.concat(builder.concat(root.<String>get("firstName"), " "),
@@ -64,11 +87,6 @@ public class EmployeeService {
             return departmentName.isEmpty() ? statusMatch :
                 builder.and(statusMatch, builder.equal(root.get("department"), departmentName));
         };
-        var result = repository.findAll(matching, PageRequest.of(page, size, order));
-        return new EmployeeDirectoryResponse(
-            result.getContent().stream().map(EmployeeResponse::from).toList(),
-            result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
-            repository.count(), repository.countByStatus(EmployeeStatus.ACTIVE), repository.countDepartments());
     }
 
     /** Organization-wide headcount per stored department name, independent of directory search, status and paging. */

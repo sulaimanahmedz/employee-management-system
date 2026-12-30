@@ -9,7 +9,10 @@ import com.ems.employee.service.EmployeeService;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,6 +33,17 @@ public class EmployeeController {
             @RequestParam(defaultValue = "id") String sortBy,
             @RequestParam(defaultValue = "asc") String direction) {
         return service.directory(q, status, department, page, size, sortBy, direction);
+    }
+    @GetMapping("/directory/export")
+    public ResponseEntity<String> exportDirectory(
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(required = false) EmployeeStatus status,
+            @RequestParam(defaultValue = "") String department,
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction) {
+        String csv = service.exportDirectory(q, status, department, sortBy, direction);
+        return ResponseEntity.ok().contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"employee-directory.csv\"").body(csv);
     }
     @GetMapping("/departments")
     public List<DepartmentHeadcountResponse> departments() { return service.departmentHeadcounts(); }

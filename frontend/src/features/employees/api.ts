@@ -1,4 +1,4 @@
-import { api } from '../../lib/api';
+import { api, apiFile } from '../../lib/api';
 import type { Employee, EmployeeInput, EmployeeDirectory, DirectoryFilters, DepartmentHeadcount, DueOnboardingTasksPage, ExpiringDocumentsPage, UpcomingLeavePage } from './types';
 
 export const listEmployees = (signal?: AbortSignal) => api<Employee[]>('/api/v1/employees', { signal });
@@ -20,6 +20,14 @@ export function searchEmployees(filters: DirectoryFilters, page: number, signal?
   if (filters.status) params.set('status', filters.status);
   if (filters.department) params.set('department', filters.department);
   return api<EmployeeDirectory>(`/api/v1/employees/directory?${params}`, { signal });
+}
+
+/** CSV of every employee matching the filters in the applied order; rows per page does not apply. */
+export function exportEmployees(filters: DirectoryFilters, signal?: AbortSignal) {
+  const params = new URLSearchParams({ q: filters.q, sortBy: filters.sortBy, direction: filters.direction });
+  if (filters.status) params.set('status', filters.status);
+  if (filters.department) params.set('department', filters.department);
+  return apiFile(`/api/v1/employees/directory/export?${params}`, { signal });
 }
 
 export const getDepartmentHeadcounts = (signal?: AbortSignal) =>

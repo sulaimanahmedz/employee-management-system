@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import DepartmentHeadcounts from './features/employees/DepartmentHeadcounts';
+import DirectoryExport from './features/employees/DirectoryExport';
 import DueOnboardingTasks from './features/employees/DueOnboardingTasks';
 import EmployeeProfile from './features/employees/EmployeeProfile';
 import ExpiringDocuments from './features/employees/ExpiringDocuments';
@@ -156,6 +157,7 @@ export default function App() {
         </form>
         <p className="muted">Search: {filters.q || 'All employees'} · Status: {filters.status.replace('_', ' ') || 'All statuses'} · Department: {filters.department || 'All departments'} · Sort: {sortLabels[filters.sortBy]} ({filters.direction === 'asc' ? 'ascending' : 'descending'}). Overview totals cover the whole organization.</p>
         {filters.department && <p><button type="button" disabled={saving} onClick={showAllDepartments}>Show all departments</button></p>}
+        <DirectoryExport filters={filters} disabled={saving || !directory?.totalElements} />
         {directoryError && <div className="error" role="alert">{directoryError}
           <button type="button" className="secondary" onClick={() => setReload(value => value + 1)}>Retry directory</button>
         </div>}
