@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { listEmployees, createEmployee, getEmployee, updateEmployee, searchEmployees, getEmploymentHistory, getDepartmentHeadcounts, getUpcomingLeave, getExpiringDocuments, getDueOnboardingTasks } from '../../../src/features/employees/api';
+import { listEmployees, createEmployee, getEmployee, updateEmployee, searchEmployees, exportEmployees, getEmploymentHistory, getDepartmentHeadcounts, getUpcomingLeave, getExpiringDocuments, getDueOnboardingTasks } from '../../../src/features/employees/api';
 import type { EmployeeInput } from '../../../src/features/employees/types';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -82,4 +82,20 @@ it('requests a page of organization-wide due onboarding tasks for a reference da
   const signal = new AbortController().signal;
   expect(await getDueOnboardingTasks('2026-12-24', 4, signal)).toEqual(tasks);
   expect(fetcher).toHaveBeenLastCalledWith('/api/v1/employees/onboarding-tasks/due?asOf=2026-12-24&page=4', expect.objectContaining({ signal }));
+});
+
+it('requests a file for the applied filters and order without paging', async () => {
+  const fetcher = vi.fn().mockImplementation(async () => new Response('synthetic,file'));
+  vi.stubGlobal('fetch', fetcher);
+  for (const [status, department] of [['', ''], ['ON_LEAVE', 'R&D + 50%']] as const) {
+    const signal = new AbortController().signal;
+    const file = await exportEmployees({ q: 'IT & HR+50%', status, department, size: 25, sortBy: 'name', direction: 'desc' }, signal);
+    expect(await file.text()).toBe('synthetic,file');
+    const [path, options] = fetcher.mock.calls.at(-1)!;
+    const url = new URL(path, 'http://localhost');
+    expect(url.pathname).toBe('/api/v1/employees/directory/export');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ q: 'IT & HR+50%', sortBy: 'name', direction: 'desc',
+      ...(status && { status }), ...(department && { department }) });
+    expect(options.signal).toBe(signal);
+  }
 });

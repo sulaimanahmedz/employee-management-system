@@ -2,7 +2,7 @@ let csrf: { headerName: string; token: string } | undefined;
 export function setCsrfToken(value: typeof csrf) { csrf = value; }
 const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
-export async function api<T>(path: string, options?: RequestInit): Promise<T> {
+async function request(path: string, options?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`${baseUrl}${path}`, {
@@ -17,6 +17,16 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     const problem = await response.json().catch(() => null);
     throw new Error(problem?.detail ?? `Request failed (${response.status}). Please try again.`);
   }
+  return response;
+}
+
+export async function api<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await request(path, options);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+/** Reads a file response with the same session, CSRF and error handling as api. */
+export async function apiFile(path: string, options?: RequestInit): Promise<Blob> {
+  return (await request(path, options)).blob();
 }
