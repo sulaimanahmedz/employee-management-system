@@ -14,6 +14,10 @@ it('keeps rejected HTTP logins generic, clears passwords and permits an independ
       signedIn = (options!.body as URLSearchParams).get('username') === 'other-hr';
       return new Response(null,{status:signedIn ? 204 : 401});
     }
+    if (url.endsWith('/employees/departments')) return Response.json([]);
+    if (url.includes('/leave-requests/upcoming?')) return Response.json({ asOf: '2026-12-22', through: '2027-01-05', items: [], page: 0, totalPages: 0, totalElements: 0 });
+    if (url.includes('/documents/expiring?')) return Response.json({ asOf: '2026-12-23', dueBy: '2027-01-22', items: [], page: 0, totalPages: 0, totalElements: 0 });
+    if (url.includes('/onboarding-tasks/due?')) return Response.json({ asOf: '2026-12-24', dueBy: '2026-12-31', items: [], page: 0, totalPages: 0, totalElements: 0 });
     return Response.json({items:[],page:0,size:10,totalPages:0,totalElements:0,totalEmployees:0,activeEmployees:0,departments:0});
   });
   vi.stubGlobal('fetch',fetcher); const user=userEvent.setup(); render(<AuthShell />);
@@ -38,6 +42,10 @@ it.each(['csrf', 'login'])('clears the password on %s transport failure and reco
     if (url.endsWith('/csrf')) return Response.json({headerName:'X-CSRF-TOKEN',token:'synthetic-recovery'});
     if (url.endsWith('/session')) return signedIn ? Response.json({login:'synthetic-hr',authorities:['ROLE_HR']}) : new Response(null,{status:401});
     if (url.endsWith('/login')) { signedIn = true; return new Response(null,{status:204}); }
+    if (url.endsWith('/employees/departments')) return Response.json([]);
+    if (url.includes('/leave-requests/upcoming?')) return Response.json({ asOf: '2026-12-22', through: '2027-01-05', items: [], page: 0, totalPages: 0, totalElements: 0 });
+    if (url.includes('/documents/expiring?')) return Response.json({ asOf: '2026-12-23', dueBy: '2027-01-22', items: [], page: 0, totalPages: 0, totalElements: 0 });
+    if (url.includes('/onboarding-tasks/due?')) return Response.json({ asOf: '2026-12-24', dueBy: '2026-12-31', items: [], page: 0, totalPages: 0, totalElements: 0 });
     return Response.json({items:[],page:0,size:10,totalPages:0,totalElements:0,totalEmployees:0,activeEmployees:0,departments:0});
   }));
   const user = userEvent.setup(); render(<AuthShell />);
@@ -63,6 +71,10 @@ it('recovers from a verification server error without disclosing its diagnostic 
       if(!available)return Response.json({detail:'internal-verification-detail'},{status:500});
       signedIn=true;return new Response(null,{status:204});
     }
+    if (url.endsWith('/employees/departments')) return Response.json([]);
+    if (url.includes('/leave-requests/upcoming?')) return Response.json({ asOf: '2026-12-22', through: '2027-01-05', items: [], page: 0, totalPages: 0, totalElements: 0 });
+    if (url.includes('/documents/expiring?')) return Response.json({ asOf: '2026-12-23', dueBy: '2027-01-22', items: [], page: 0, totalPages: 0, totalElements: 0 });
+    if (url.includes('/onboarding-tasks/due?')) return Response.json({ asOf: '2026-12-24', dueBy: '2026-12-31', items: [], page: 0, totalPages: 0, totalElements: 0 });
     return Response.json({items:[],page:0,size:10,totalPages:0,totalElements:0,totalEmployees:0,activeEmployees:0,departments:0});
   }));
   render(<AuthShell/>);const user=userEvent.setup();

@@ -9,6 +9,7 @@ it('sends edited fields through the HTTP client and preserves them on a backend 
   vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
     requests.push({ url, options });
     if (options?.method === 'PUT') return new Response('{"detail":"Email already registered"}', { status: 409 });
+    if (url.endsWith('/leave-requests/summary')) return new Response(JSON.stringify({ types: [], pendingRequests: 0, pendingCalendarDays: 0 }));
     return new Response(JSON.stringify(url === '/api/v1/employees/7' ? employee : { items: [], page: 0, size: 10, totalElements: 0, totalPages: 0, totalTasks: 0, completedTasks: 0 }));
   }));
   const saved = vi.fn(), user = userEvent.setup(); render(<EmployeeProfile employeeId={7} onBack={vi.fn()} onSaved={saved} />);

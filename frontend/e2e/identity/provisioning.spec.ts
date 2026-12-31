@@ -9,16 +9,17 @@ test.describe('Administrative account provisioning', () => {
     await expect(page.getByRole('heading',{name:'Create account'})).toBeVisible();
     const login=`provision-${info.project.name}`;
     await page.getByLabel('Account login', { exact: true }).fill(login);
-    await page.getByLabel('Initial password').fill('short');
-    await page.getByRole('button',{name:'Create account',exact:true}).click();
-    await expect(page.getByRole('alert')).toBeVisible();
-    await expect(page.getByLabel('Initial password')).toHaveValue('');
-    await page.getByLabel('Initial password').fill(process.env.EMS_E2E_PASSWORD!);
+    const writes:string[]=[];page.on('request',request=>{if(request.method()==='POST'&&request.url().endsWith('/api/v1/admin/accounts'))writes.push(request.method());});
+    for(const invalid of ['short','😀'.repeat(19),' '.repeat(15)]) {
+      await page.getByLabel('Initial password').fill(invalid);await page.getByRole('button',{name:'Create account',exact:true}).click();
+      await expect(page.getByRole('alert')).toContainText('has not been submitted');await expect(page.getByLabel('Initial password')).toHaveValue(invalid);await expect(page.getByLabel('Account login',{exact:true})).toHaveValue(login);expect(writes).toEqual([]);
+    }
+    await page.getByLabel('Initial password').fill('😀'.repeat(18));
     await page.getByRole('button',{name:'Create account',exact:true}).click();
     await expect(page.getByRole('status')).toHaveText(`Created ${login} with role EMPLOYEE.`);
     await expect(page.getByLabel('Initial password')).toHaveValue('');
     await page.getByLabel('Account login', { exact: true }).fill(login);
-    await page.getByLabel('Initial password').fill(process.env.EMS_E2E_PASSWORD!);
+    await page.getByLabel('Initial password').fill('😀'.repeat(18));
     await page.getByRole('button',{name:'Create account',exact:true}).click();
     await expect(page.getByRole('alert')).toHaveText('Account login is unavailable');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -26,7 +27,7 @@ test.describe('Administrative account provisioning', () => {
     try {
       const member=await other.newPage(); await member.goto('/');
       await member.getByLabel('Login',{exact:true}).fill(login);
-      await member.getByLabel('Password',{exact:true}).fill(process.env.EMS_E2E_PASSWORD!);
+      await member.getByLabel('Password',{exact:true}).fill('😀'.repeat(18));
       await member.getByRole('button',{name:'Sign in',exact:true}).click();
       await expect(member.getByRole('heading',{name:'Access denied'})).toBeVisible();
       await expect(member.getByRole('button',{name:'Create account',exact:true})).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../../lib/api';
+import LeaveSummary from './LeaveSummary';
 
 type LeaveType = 'ANNUAL' | 'PERSONAL' | 'UNPAID';
 interface LeaveRequest { id: number; type: LeaveType; startOn: string; endOn: string; status: 'PENDING' | 'CANCELLED'; calendarDays: number }
@@ -81,6 +82,7 @@ export default function LeaveRequests({ employeeId }: { employeeId: number }) {
   return <section className="panel" aria-labelledby="leave-heading">
     <h2 id="leave-heading">Leave requests</h2>
     <p className="muted">Record full-day requests. Dates include weekends and holidays; approval and leave balances are not yet available. Requests do not change employee status.</p>
+    <LeaveSummary employeeId={employeeId} refreshKey={reload} />
     {error && <p role="alert" className="error">{error} <button type="button" disabled={busy || loading} onClick={() => setReload(value => value + 1)}>Refresh leave requests</button></p>}
     {notice && <p role="status">{notice}</p>}
     <form onSubmit={applyFilters} aria-label="Filter leave requests">

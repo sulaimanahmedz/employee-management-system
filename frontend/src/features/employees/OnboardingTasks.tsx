@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../../lib/api';
+import OnboardingDeadlineSummary from './OnboardingDeadlineSummary';
 interface Task { id: number; title: string; owner: string; dueOn: string | null; completed: boolean }
 interface TaskPage { items: Task[]; page: number; totalPages: number; totalElements: number; completedTasks: number; totalTasks: number }
 
@@ -12,6 +13,7 @@ export default function OnboardingTasks({ employeeId }: { employeeId: number }) 
   const [filter, setFilter] = useState('');
   const [page, setPage] = useState(0);
   const [reload, setReload] = useState(0);
+  const [summaryKey, setSummaryKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,7 +42,7 @@ export default function OnboardingTasks({ employeeId }: { employeeId: number }) 
     try {
       await action(); setNotice(message);
       if (added) { setEditing(null); setTitle(''); setOwner(''); setDueOn(''); setPage(0); }
-      setReload(value => value + 1);
+      setReload(value => value + 1); setSummaryKey(value => value + 1);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save task.'); }
     finally { pending.current = false; setBusy(false); }
   }
@@ -62,8 +64,9 @@ export default function OnboardingTasks({ employeeId }: { employeeId: number }) 
   return <section className="panel" aria-labelledby="onboarding-heading">
     <h2 id="onboarding-heading">Onboarding checklist</h2>
     <p className="muted">Owner labels identify who should handle a task; they do not grant access or send notifications.</p>
-    {error && <p role="alert" className="error">{error} <button type="button" disabled={busy || loading} onClick={() => setReload(value => value + 1)}>Refresh checklist</button></p>}
+    {error && <p role="alert" className="error">{error} <button type="button" disabled={busy || loading} onClick={() => { setReload(value => value + 1); setSummaryKey(value => value + 1); }}>Refresh checklist</button></p>}
     {notice && <p role="status">{notice}</p>}
+    <OnboardingDeadlineSummary employeeId={employeeId} refreshKey={summaryKey} />
     <form aria-label="Search onboarding tasks" onSubmit={event => { event.preventDefault(); setSearch(searchDraft.trim()); setPage(0); setReload(value => value + 1); }}>
       <label>Search task title or owner<input maxLength={150} disabled={busy || editing !== null} value={searchDraft} onChange={event => setSearchDraft(event.target.value)} /></label>
       <div className="filter-actions">

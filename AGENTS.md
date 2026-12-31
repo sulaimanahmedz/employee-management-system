@@ -1,8 +1,8 @@
 # Repository working preferences
 
-- Create new features from latest main on a short feature/<feature-name> branch. Do not commit feature changes directly to main.
+- Follow docs/branching-strategy.md (December 13, 2026). Create each feature on feature/v<release>-<short-name> from the current monthly release/v<MAJOR>.<MINOR>.0 branch. Never commit, push or merge to main; only the repository owner merges the monthly release branch into main.
 - After each feature is implemented, build/compile frontend and backend, run available tests and temporary application integration checks in the same task. Downloads required for validation are authorized; do not upgrade dependencies incidentally.
-- Merge the feature pull request only after successful validation against latest main. Record commands and validated commit SHAs; preserve concurrent changes and never force-push.
+- Open feature PRs against the current release branch and merge them only after successful validation against that branch's latest head. At month end, open (but do not merge) the release PR into main and report the branch to the owner. Record commands and validated commit SHAs; preserve concurrent changes and never force-push.
 - Keep GitHub Actions manual-only so committing code does not run builds.
 - Keep frontend code in frontend/ and the Spring Boot backend in backend/.
 - Use synthetic data only. Do not deploy or send external messages.

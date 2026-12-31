@@ -13,6 +13,8 @@ test.describe('Administrative account status review',()=>{
   const response=await context.request.post('/api/v1/admin/accounts',{headers:{[csrf.headerName]:csrf.token},data:{login,password:process.env.EMS_E2E_PASSWORD!,role:'HR'}});
   expect(response.status()).toBe(201);const account=await response.json();
   async function findAccount(){
+   // Wait for any load started by a filter change to settle so the awaited response belongs to this click.
+   await expect(directory.getByRole('button',{name:'View accounts'})).toBeEnabled();
    const [refreshed]=await Promise.all([page.waitForResponse(response=>response.url().includes('/api/v1/admin/accounts?page=0')),directory.getByRole('button',{name:'View accounts'}).click()]);
    expect(refreshed.status()).toBe(200);
    const first=await refreshed.json();

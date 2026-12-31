@@ -184,4 +184,51 @@ class OnboardingTaskApiTest {
             mvc.perform(get(path(id)).param("q","laptop").with(com.ems.identity.api.IdentityFixture.role(webContext,role))).andExpect(status().isForbidden());
         mvc.perform(get(path(id)).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()).param("q","laptop")).andExpect(status().isUnauthorized());
     }
+
+    @Test void summarizesDeadlinesIgnoringChecklistFiltersAndOtherEmployees() throws Exception {
+        long owner = employee("deadline-summary@example.com"), other = employee("deadline-summary-other@example.com");
+        mvc.perform(get(path(owner) + "/summary").param("asOf", "2027-06-01")).andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(content().json("{\"asOf\":\"2027-06-01\",\"dueBy\":\"2027-06-08\",\"overdue\":0,\"dueSoon\":0,"
+                + "\"later\":0,\"noDueDate\":0,\"open\":0,\"completed\":0,\"total\":0}", true));
+        var ownerEntity = employees.findById(owner).orElseThrow();
+        for (String dueOn : new String[] {"2027-05-31", "2027-06-01", "2027-06-08", "2027-06-09", null})
+            tasks.saveAndFlush(new com.ems.onboarding.entity.OnboardingTask(ownerEntity, "Task " + dueOn, "HR",
+                dueOn == null ? null : java.time.LocalDate.parse(dueOn)));
+        var done = new com.ems.onboarding.entity.OnboardingTask(ownerEntity, "Done", "HR", java.time.LocalDate.parse("2027-05-01"));
+        done.setCompleted(true); tasks.saveAndFlush(done);
+        tasks.saveAndFlush(new com.ems.onboarding.entity.OnboardingTask(employees.findById(other).orElseThrow(), "Other", "HR",
+            java.time.LocalDate.parse("2027-05-31")));
+        mvc.perform(get(path(owner) + "/summary").param("asOf", "2027-06-01").param("q", "nothing")
+                .param("completed", "true").param("dueBy", "2020-01-01").param("page", "9"))
+            .andExpect(status().isOk())
+            .andExpect(content().json("{\"asOf\":\"2027-06-01\",\"dueBy\":\"2027-06-08\",\"overdue\":1,\"dueSoon\":2,"
+                + "\"later\":1,\"noDueDate\":1,\"open\":5,\"completed\":1,\"total\":6}", true));
+        String today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+        String body = mvc.perform(get(path(owner) + "/summary")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.total").value(6)).andReturn().getResponse().getContentAsString();
+        String reported = json.readTree(body).get("asOf").asText();
+        String after = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+        org.junit.jupiter.api.Assertions.assertTrue(reported.equals(today) || reported.equals(after), reported);
+    }
+
+    @Test void validatesDeadlineSummaryDateAndEmployee() throws Exception {
+        long owner = employee("deadline-validation@example.com");
+        for (String invalid : new String[] {"2027-02-30", "tomorrow", "2027-1-01"})
+            mvc.perform(get(path(owner) + "/summary").param("asOf", invalid)).andExpect(status().isBadRequest());
+        mvc.perform(get(path(owner) + "/summary").param("asOf", "0000-12-31")).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value("Summary date must be between 0001-01-01 and 9999-12-31"));
+        mvc.perform(get(path(owner) + "/summary").param("asOf", "9999-12-31")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.dueBy").value("+10000-01-07"));
+        mvc.perform(get(path(Long.MAX_VALUE) + "/summary")).andExpect(status().isNotFound());
+    }
+
+    @Test void restrictsDeadlineSummaryToHumanResources() throws Exception {
+        long owner = employee("deadline-access@example.com");
+        var unauthenticated = MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+        unauthenticated.perform(get(path(owner) + "/summary")).andExpect(status().isUnauthorized());
+        for (String role : new String[] {"ADMIN", "MANAGER", "EMPLOYEE"})
+            unauthenticated.perform(get(path(owner) + "/summary").with(com.ems.identity.api.IdentityFixture.role(webContext, role)))
+                .andExpect(status().isForbidden());
+    }
 }

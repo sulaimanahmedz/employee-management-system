@@ -106,7 +106,7 @@ npm run build
 ```bash
 cd backend
 mvn verify
-java -jar target/employee-management-api-0.1.0-SNAPSHOT.jar
+java -jar target/employee-management-api-*.jar
 ```
 
 Backend test source covers the employee lifecycle, full profile updates, invalid input, duplicate-email rollback, retaining an employee's own email, missing profiles and health. GitHub Actions provides these checks through manual dispatch only. Commits and pull requests do not trigger builds; dependency downloads and application validation now run after each completed feature before merge.
@@ -141,7 +141,7 @@ Each employee profile includes a document register for names (1–150 characters
 
 `GET` and `POST /api/v1/employees/{employeeId}/documents` list/create metadata; `GET` and `DELETE /api/v1/employees/{employeeId}/documents/{documentId}` retrieve/remove one entry. Missing employees or a document belonging to another employee return 404. Invalid metadata returns 400. No dependencies were added.
 
-Development now uses `feature/<short-name>` branches. Each completed feature is compiled and validated before its PR is merged into main; this replaces the earlier weekly-only validation policy. GitHub Actions remains manual-only.
+Development follows the [branching and versioning strategy](docs/branching-strategy.md): validated `feature/vX.Y.0-<short-name>` branches merge into the monthly `release/vX.Y.0` branch, and the repository owner merges that release into main at month end. Released changes are listed in the [changelog](CHANGELOG.md). GitHub Actions remains manual-only.
 
 ## Employment history
 
@@ -206,6 +206,60 @@ The document register now combines **Document category** and the optional expiry
 ### Review leave by type
 
 The leave register's **Filter leave type** selector narrows results to annual, personal or unpaid requests and combines with status and period filters when **Apply leave filters** is selected. Clear resets every filter. The applied summary identifies the type currently shown; changing draft selections does not change results until applied. The collection GET accepts optional `type=ANNUAL|PERSONAL|UNPAID`, combined with the other filters before pagination. Invalid types return 400 and totals describe matches. Defaults and mutation behavior remain unchanged. Execution validation is recorded in the feature PR.
+
+### Document expiry status
+
+The document register shows **Document expiry status** above its filters: how many of the employee's document records are **Expired** (expiry date before today), **Due within 30 days** (today through 30 days later, inclusive), **Expiring later**, and have **No expiry date**, plus **All documents**. "Today" is the viewer's local calendar date and the covered period is printed with the counts. Counts cover every record regardless of the applied filters or page. A warning line appears when any record has expired. Adding, editing, removing and **Refresh list** reload the counts. A failed read hides stale counts and offers **Retry expiry status**. This is a review aid only: no reminders are sent and no document validity is inferred.
+
+`GET /api/v1/employees/{id}/documents/summary?asOf=YYYY-MM-DD` (HR only, like other employee routes) returns `asOf`, `dueBy` (asOf + 30 days), `expired`, `dueSoon`, `later`, `noExpiryDate` and `total`. `asOf` is optional and defaults to the server's current UTC date; it must be a valid ISO date between 0001-01-01 and 9999-12-31 (otherwise 400). Missing employees return 404. Register filter/page parameters are ignored. Validation is recorded in the feature PR.
+
+### Department headcount
+
+The employee directory shows **Department headcount** between the overview cards and the directory: one row per department with **Total**, **Active**, **On leave** and **Inactive** employees. Rows cover every employee in the organization regardless of the applied directory search, status, sort and page, and are ordered by department name ignoring case. Departments are grouped by the name exactly as stored, matching the **Departments** overview card, so names that differ only by capitalization appear as separate rows. Adding an employee, **Retry directory** and returning from a profile reload the counts; applying filters and paging do not. A failed read hides stale rows and offers **Retry department headcount**. With no employees the panel says no departments exist yet.
+
+`GET /api/v1/employees/departments` (HR only, like other employee routes) returns an array of `{ department, total, active, onLeave, inactive }`, where `total = active + onLeave + inactive`. Query parameters are ignored. There is no paging: the response has one entry per distinct stored department name. Validation is recorded in the feature PR.
+
+### Filter the directory by department
+
+Select a department name in **Department headcount** to list exactly its employees in the directory. The search text and status filter are cleared so the result count matches that department's **Total**; sort order and rows per page stay as applied, paging restarts and keyboard focus moves to the directory. Search and status can then narrow the list within the department. The applied department appears in the filter summary, is kept when returning from a profile, and is removed by **Show all departments** (keeps search and status) or **Clear filters** (resets everything). Department selection is disabled while an employee is being saved. An employee added to another department is not listed until the department filter is removed.
+
+`GET /api/v1/employees/directory` accepts an optional `department` parameter (HR only, like the rest of the route). It matches one stored department name exactly, including capitalization, after trimming surrounding whitespace, and combines with `q` and `status`. A blank value applies no filter, an unknown name returns an empty page, and more than 100 characters returns 400. Overview totals still cover the whole organization. Validation is recorded in the feature PR.
+
+### Export the employee directory
+
+**Export to CSV** in the employee directory downloads every employee matching the applied search, status and department filters, on all pages, in the applied sort order. Filter changes that have not been applied yet are not used. The file is named `employee-directory-YYYY-MM-DD.csv` with the viewer's local date and contains employee ID, first name, last name, work email, department, job title and status (`ACTIVE`, `ON_LEAVE` or `INACTIVE`). The button is unavailable while the directory is loading, while an employee is being saved and when nothing matches. Applying or clearing filters, opening a profile or signing out cancels an export that is still running. A failed export shows the reason and can be started again. The file contains personal data: store and share it accordingly.
+
+`GET /api/v1/employees/directory/export` (HR only, like other employee routes) accepts the directory's `q`, `status`, `department`, `sortBy` and `direction` parameters with the same rules and errors; `page` and `size` are ignored. It returns `text/csv` in UTF-8 with a byte order mark, a header row, quoted cells and CRLF line endings. A value starting with `=`, `+`, `-`, `@` (or their full-width forms), a tab or a carriage return is prefixed with an apostrophe so spreadsheet applications show it as text instead of running it as a formula; programs importing the file should expect that prefix. When more than 5,000 employees match, the request returns 400 and no partial file. Exports are not recorded in the security event log. Validation is recorded in the feature PR.
+
+### Upcoming leave
+
+The employee directory shows **Upcoming leave** below **Department headcount**: every pending leave request, across all employees, that falls between today and 14 days later (inclusive). Each row gives the employee, department, leave type, dates, length in calendar days, and whether the leave is **Under way** or **Starts later**. Rows are ordered by start date, 10 per page. "Today" is the viewer's local calendar date and the covered period is printed above the rows. Select a name to open that profile. Cancelled requests are excluded; directory search, status, sort and page have no effect. Adding an employee, **Retry directory** and returning from a profile reload the panel. A failed read hides stale rows and offers **Retry upcoming leave**. Requests are recorded, not approved, and employee status is not changed by them.
+
+`GET /api/v1/employees/leave-requests/upcoming?asOf=YYYY-MM-DD&page=0` (HR only, like other employee routes) returns `asOf`, `through` (asOf + 14 days), `items`, `page`, `totalPages` and `totalElements`. Items contain `requestId`, `employeeId`, `firstName`, `lastName`, `department`, `type`, `startOn`, `endOn`, `calendarDays` (the whole request, not only the days in the window) and `started`. `asOf` defaults to the server's current UTC date and must be a valid ISO date between 0001-01-01 and 9999-12-31; `page` must be nonnegative with a signed-integer offset (otherwise 400). Validation is recorded in the feature PR.
+
+### Expiring documents
+
+The employee directory shows **Expiring documents** below **Upcoming leave**: every document record, across employees who are active or on leave, that has already expired or expires within 30 days (today through 30 days later, inclusive). Each row gives the employee, department, document name, category, expiry date and whether it is **Expired** or **Due soon**; a document expiring today is still due soon. Rows are ordered by expiry date, earliest first, 10 per page. "Today" is the viewer's local calendar date and is printed above the rows with the end of the period. Select a name to open that profile and update the record. Records without an expiry date and records of inactive employees are left out (they remain visible in each profile's document register); directory search, status, sort and page have no effect. Adding an employee, **Retry directory** and returning from a profile reload the panel. A failed read hides stale rows and offers **Retry expiring documents**. This is a review aid only: no reminders are sent and no files are stored.
+
+`GET /api/v1/employees/documents/expiring?asOf=YYYY-MM-DD&page=0` (HR only, like other employee routes) returns `asOf`, `dueBy` (asOf + 30 days), `items`, `page`, `totalPages` and `totalElements`. Items contain `documentId`, `employeeId`, `firstName`, `lastName`, `department`, `name`, `category`, `expiresOn` and `expired`. `asOf` defaults to the server's current UTC date and must be a valid ISO date between 0001-01-01 and 9999-12-31; `page` must be nonnegative with a signed-integer offset (otherwise 400). Validation is recorded in the feature PR.
+
+### Onboarding tasks due
+
+The employee directory shows **Onboarding tasks due** below **Expiring documents**: every open onboarding task, across employees who are active or on leave, that is overdue or due within 7 days (today through 7 days later, inclusive). Each row gives the employee, department, task, owner label, due date and whether it is **Overdue** or **Due soon**; a task due today is still due soon. Rows are ordered by due date, earliest first, 10 per page. "Today" is the viewer's local calendar date and is printed above the rows with the end of the period. Select a name to open that profile and complete or reschedule the task. Completed tasks, open tasks without a due date and tasks of inactive employees are left out (they remain visible in each profile's checklist); directory search, status, sort and page have no effect. Adding an employee, **Retry directory** and returning from a profile reload the panel. A failed read hides stale rows and offers **Retry due onboarding tasks**. This is a review aid only: no reminders are sent and owner labels still grant no access.
+
+`GET /api/v1/employees/onboarding-tasks/due?asOf=YYYY-MM-DD&page=0` (HR only, like other employee routes) returns `asOf`, `dueBy` (asOf + 7 days), `items`, `page`, `totalPages` and `totalElements`. Items contain `taskId`, `employeeId`, `firstName`, `lastName`, `department`, `title`, `owner`, `dueOn` and `overdue`. `asOf` defaults to the server's current UTC date and must be a valid ISO date between 0001-01-01 and 9999-12-31; `page` must be nonnegative with a signed-integer offset (otherwise 400). Validation is recorded in the feature PR.
+
+### Onboarding deadlines
+
+The onboarding checklist shows **Onboarding deadlines** above its search and filters. Open tasks are grouped as **Overdue** (due before today), **Due within 7 days** (today through 7 days later, inclusive), **Due later** and **Open without due date**, followed by **All open**, **Completed** and **All onboarding tasks**. Completed tasks are never counted as overdue. "Today" is the viewer's local calendar date and the covered period is printed with the counts. Counts cover every task regardless of the applied search, completion or due-date filters and page. A warning line appears when any open task is overdue. Adding, editing, completing, reopening and removing tasks and **Refresh checklist** reload the counts; filter and page changes do not. A failed read hides stale counts and offers **Retry onboarding deadlines**. This is a review aid only: no reminders are sent and owner labels still grant no access.
+
+`GET /api/v1/employees/{id}/onboarding-tasks/summary?asOf=YYYY-MM-DD` (HR only, like other employee routes) returns `asOf`, `dueBy` (asOf + 7 days), `overdue`, `dueSoon`, `later`, `noDueDate`, `open`, `completed` and `total`. `asOf` is optional and defaults to the server's current UTC date; it must be a valid ISO date between 0001-01-01 and 9999-12-31 (otherwise 400). Missing employees return 404. Checklist filter/page parameters are ignored. Validation is recorded in the feature PR.
+
+### Pending leave totals
+
+The leave register shows **Pending leave totals** above its filters: pending request counts and inclusive calendar days for annual, personal and unpaid leave, plus an overall line. Totals cover every pending request for the employee regardless of the applied list filters or page, exclude cancelled requests, and count weekends and holidays (they are not entitlement balances). Recording, editing, cancelling and **Refresh leave requests** reload the totals. A failed read hides stale totals and offers **Retry pending totals**.
+
+`GET /api/v1/employees/{id}/leave-requests/summary` (HR only, like other employee routes) returns `types` (every leave type in `ANNUAL`, `PERSONAL`, `UNPAID` order with `pendingRequests` and `pendingCalendarDays`, zero when absent) plus overall `pendingRequests` and `pendingCalendarDays`. Missing employees return 404. List query parameters are ignored. Validation is recorded in the feature PR.
 
 ### Correct pending leave requests
 
@@ -482,3 +536,9 @@ The backend remains authoritative for direct clients. Focused unit and API/persi
 Change password now checks a nonblank replacement of at least 15 Unicode code points and at most 72 UTF-8 bytes before any HTTP request. Invalid drafts retain both fields for correction and explain that nothing was submitted. Accepted drafts preserve exact spaces and Unicode; server attempts still clear both secrets on success or failure. The password policy helper is shared with recovery so both flows use the same rules.
 
 The backend remains authoritative, including current-password verification, CSRF, self-only identity, admission controls, session revocation, recovery-token cancellation and atomic auditing. Tests verify invalid replacements preserve credentials, recovery and sessions, followed by a corrected Unicode change and fresh login. Unit/API/persistence, frontend integration and real-backend responsive browser results are recorded in the PR. No backend production, schema, permission or dependency change. MFA/SSO and production operational readiness remain outstanding.
+
+
+## December 19 — Validate initial account passwords
+ADMIN account creation now uses the same replacement-password policy as recovery and password change: nonblank, at least 15 Unicode code points and at most 72 UTF-8 bytes. Invalid drafts retain login, role and password for correction, clear stale success feedback and make no HTTP request. Valid attempts preserve the exact password; success and server failure still clear it. The screen now points to the implemented account-management and self-service lifecycle controls.
+
+Server validation, ADMIN/CSRF authorization, least-privilege defaults, duplicate-login handling and atomic ACCOUNT_CREATED auditing remain authoritative. Tests cover invalid drafts, corrected Unicode creation/login, no account or event after server rejection, role boundaries, duplicate recovery and secret cleanup. No backend production, dependency, schema, lock or permission changes. Exact coverage/build/test and responsive real-backend E2E results belong in the PR; MFA/SSO and production readiness remain roadmap work.

@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import DepartmentHeadcounts from './features/employees/DepartmentHeadcounts';
+import DirectoryExport from './features/employees/DirectoryExport';
+import DueOnboardingTasks from './features/employees/DueOnboardingTasks';
 import EmployeeProfile from './features/employees/EmployeeProfile';
+import ExpiringDocuments from './features/employees/ExpiringDocuments';
+import UpcomingLeave from './features/employees/UpcomingLeave';
 import { createEmployee, searchEmployees } from './features/employees/api';
 import type { EmployeeDirectory, EmployeeInput, DirectoryFilters, DirectorySort } from './features/employees/types';
 
 const emptyForm: EmployeeInput = { firstName: '', lastName: '', email: '', department: '', jobTitle: '', status: 'ACTIVE' };
 
-const defaultFilters: DirectoryFilters = { q: '', status: '', size: 10, sortBy: 'id', direction: 'asc' };
+const defaultFilters: DirectoryFilters = { q: '', status: '', department: '', size: 10, sortBy: 'id', direction: 'asc' };
 const sortLabels: Record<DirectorySort, string> = { id: 'Employee ID', name: 'Last name, first name', department: 'Department', jobTitle: 'Job title' };
 
 export default function App() {
@@ -27,6 +32,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [reload, setReload] = useState(0);
+  const directoryHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (selectedId !== null) return;
@@ -70,13 +76,31 @@ export default function App() {
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPage(0);
-    setFilters({ q: query.trim(), status: draftStatus, size: draftSize, sortBy: draftSort, direction: draftDirection });
+    setFilters({ ...filters, q: query.trim(), status: draftStatus, size: draftSize, sortBy: draftSort, direction: draftDirection });
   }
 
   function clearFilters() {
     setQuery(''); setDraftStatus(''); setDraftSize(10); setPage(0);
     setDraftSort('id'); setDraftDirection('asc');
     setFilters(defaultFilters);
+  }
+
+  // Search and status are cleared so the listed employees match the department's total headcount.
+  function showDepartment(department: string) {
+    setQuery(''); setDraftStatus(''); setPage(0);
+    setFilters({ ...filters, q: '', status: '', department });
+    directoryHeading.current!.focus();
+  }
+
+  function showAllDepartments() {
+    setPage(0);
+    setFilters({ ...filters, department: '' });
+    // The button that was pressed disappears, so keep keyboard focus in the directory.
+    directoryHeading.current!.focus();
+  }
+
+  function openProfile(employeeId: number) {
+    setShowForm(false); setNotice(''); setSelectedId(employeeId);
   }
 
   const employees = directory?.items ?? [];
@@ -96,8 +120,12 @@ export default function App() {
         <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as EmployeeInput['status'] })}><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="INACTIVE">Inactive</option></select></label></div>
         <button disabled={saving}>{saving ? 'Saving…' : 'Save employee'}</button>
       </form></section>}
+      <DepartmentHeadcounts refreshKey={reload} disabled={saving} onSelect={showDepartment} />
+      <UpcomingLeave refreshKey={reload} disabled={saving} onSelect={openProfile} />
+      <ExpiringDocuments refreshKey={reload} disabled={saving} onSelect={openProfile} />
+      <DueOnboardingTasks refreshKey={reload} disabled={saving} onSelect={openProfile} />
       <section className="panel" id="directory">
-        <h2>Employee directory</h2>
+        <h2 ref={directoryHeading} tabIndex={-1}>Employee directory</h2>
         <form className="directory-filters" onSubmit={applyFilters} aria-label="Filter employee directory">
           <label className="search">Search employees
             <input type="search" maxLength={200} placeholder="Name, email, department or job title"
@@ -127,13 +155,15 @@ export default function App() {
           <button type="submit" disabled={saving}>Apply filters</button>
           <button type="button" disabled={saving} onClick={clearFilters}>Clear filters</button>
         </form>
-        <p className="muted">Search: {filters.q || 'All employees'} · Status: {filters.status.replace('_', ' ') || 'All statuses'} · Sort: {sortLabels[filters.sortBy]} ({filters.direction === 'asc' ? 'ascending' : 'descending'}). Overview totals cover the whole organization.</p>
+        <p className="muted">Search: {filters.q || 'All employees'} · Status: {filters.status.replace('_', ' ') || 'All statuses'} · Department: {filters.department || 'All departments'} · Sort: {sortLabels[filters.sortBy]} ({filters.direction === 'asc' ? 'ascending' : 'descending'}). Overview totals cover the whole organization.</p>
+        {filters.department && <p><button type="button" disabled={saving} onClick={showAllDepartments}>Show all departments</button></p>}
+        <DirectoryExport filters={filters} disabled={saving || !directory?.totalElements} />
         {directoryError && <div className="error" role="alert">{directoryError}
           <button type="button" className="secondary" onClick={() => setReload(value => value + 1)}>Retry directory</button>
         </div>}
         {loading ? <p role="status">Loading employees…</p> : directoryError ? <p className="empty">Directory unavailable. Retry to load employees.</p> : employees.length === 0 ? <div className="empty"><h3>{directory?.totalEmployees === 0 ? 'Your directory starts here' : 'No employees match your filters'}</h3><p>{directory?.totalEmployees === 0 ? 'Add your first employee to start building your team directory.' : 'Try a different search or clear the filters.'}</p></div> : <div className="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Job title</th><th>Status</th></tr></thead><tbody>{employees.map(employee => <tr key={employee.id}><td className="employee-name"><button type="button" className="profile-link" disabled={saving}
           aria-label={`View profile for ${employee.firstName} ${employee.lastName}`}
-          onClick={() => { setShowForm(false); setNotice(''); setSelectedId(employee.id); }}>
+          onClick={() => openProfile(employee.id)}>
           {employee.firstName} {employee.lastName}</button></td><td>{employee.email}</td><td>{employee.department}</td><td>{employee.jobTitle}</td><td><span className={`badge ${employee.status.toLowerCase()}`}>{employee.status.replace('_', ' ')}</span></td></tr>)}</tbody></table></div>}
         {!loading && directory && <div className="directory-pagination">
           <p role="status">{directory.totalElements === 0 ? '0 results' :

@@ -146,3 +146,12 @@ Existing per-spec width loops were replaced by the five Playwright projects alre
 The issue #21 fix gives document filter actions a 12px gap and margin, a 44px minimum target height and equal-width stacked buttons at widths up to 600px. The document E2E checks field-to-button spacing, phone alignment, inter-button gap, target height, long-name wrapping and no page overflow, then exercises edit/remove against the real backend. This is document metadata, not file upload.
 
 Backend production, schema and transaction behavior remain unchanged. Existing feature/layer architecture checks stay mandatory; backend unit/API/persistence integration tests remain in their owning feature subpackages. Frontend builds/coverage, backend clean verify, real-backend E2E and opted-in disposable Faker startup checks must pass before merge. The final commands, actual outcomes, report paths and validated head/base/tree SHAs are recorded in PR20; no pending check is claimed passed in this entry.
+
+## Release branch adoption — December 15
+
+`feature/v0.2.0-branch-strategy` adopts [docs/branching-strategy.md](branching-strategy.md), derives the backend jar name from `backend/pom.xml` in Playwright and the presentation launcher (the `release/v0.2.0` bump to `0.2.0-SNAPSHOT` broke the hard-coded `0.1.0-SNAPSHOT` jar path), and merges `main` (PR #41) into the release line per step 3 of the strategy. No production code, schema, permission, dependency or workflow-trigger changes.
+
+- Backend `mvn -B clean verify`: PASS, 180 tests including `PackageArchitectureTest`; JaCoCo 703/703 lines, 268/268 branches. Reports: `backend/target/site/jacoco`, `backend/target/surefire-reports`.
+- Frontend `npm ci`, `npm run build`, `npm run test:coverage`: PASS, 179 tests in 46 files; 100% statements/branches/functions/lines. Reports: `frontend/coverage/`.
+- `npx playwright install chromium`, `npm run test:e2e -- --trace off --reporter=line`: PASS, 250 executions (50 distinct scenarios × 320/390/412/768/1440px projects) in 13.0 min. Chromium 141.0.7390.37 / Playwright 1.56.1 against the packaged `employee-management-api-0.2.0-SNAPSHOT.jar` with isolated in-memory H2 and the Vite proxy. Ports 8080/5173 confirmed closed afterward. Viewport emulation is not physical-device certification.
+- Presentation launcher: parsed and its version regex resolves `0.2.0-SNAPSHOT`; not started (opt-in tool).

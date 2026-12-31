@@ -1,5 +1,6 @@
 package com.ems.onboarding.controller;
 
+import com.ems.onboarding.dto.OnboardingDeadlineSummaryResponse;
 import com.ems.onboarding.dto.OnboardingTaskCompletionRequest;
 import com.ems.onboarding.dto.OnboardingTaskRequest;
 import com.ems.onboarding.dto.OnboardingTaskResponse;
@@ -22,6 +23,11 @@ public class OnboardingTaskController {
             @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dueBy,
             @RequestParam(required = false) String q) {
         return service.list(employeeId, page, completed, dueBy, q);
+    }
+    @GetMapping("/summary")
+    public OnboardingDeadlineSummaryResponse summary(@PathVariable Long employeeId,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate asOf) {
+        return service.deadlineSummary(employeeId, asOf);
     }
     @GetMapping("/{taskId}")
     public OnboardingTaskResponse get(@PathVariable Long employeeId, @PathVariable Long taskId) {

@@ -1,5 +1,6 @@
 package com.ems.document.controller;
 
+import com.ems.document.dto.DocumentExpirySummaryResponse;
 import com.ems.document.dto.DocumentRequest;
 import com.ems.document.dto.DocumentResponse;
 import com.ems.document.entity.EmployeeDocument;
@@ -25,6 +26,11 @@ public class EmployeeDocumentController {
             @RequestParam(required = false) EmployeeDocument.Category category,
             @RequestParam(defaultValue = "") String q) {
         return service.page(employeeId, page, expiresBy, category, q);
+    }
+    @GetMapping("/summary")
+    public DocumentExpirySummaryResponse summary(@PathVariable Long employeeId,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate asOf) {
+        return service.expirySummary(employeeId, asOf);
     }
     @PostMapping
     public ResponseEntity<DocumentResponse> create(@PathVariable Long employeeId, @Valid @RequestBody DocumentRequest request) {

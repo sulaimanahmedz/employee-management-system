@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import OnboardingTasks from '../../../src/features/employees/OnboardingTasks';
 import { api } from '../../../src/lib/api';
 vi.mock('../../../src/lib/api', () => ({ api: vi.fn() }));
+const summaryProps = vi.hoisted(() => [] as { employeeId: number; refreshKey: number }[]);
+vi.mock('../../../src/features/employees/OnboardingDeadlineSummary', () => ({ default: (props: { employeeId: number; refreshKey: number }) => { summaryProps.push(props); return null; } }));
+const lastKey = () => summaryProps.at(-1)!.refreshKey;
 const call = vi.mocked(api);
 const empty = { items: [], page: 0, totalPages: 0, totalElements: 0, totalTasks: 0, completedTasks: 0 };
 const task = { id: 1, title: 'Prepare laptop', owner: 'IT', dueOn: '2026-12-01', completed: false };
@@ -12,7 +15,7 @@ const populated = { ...empty, items: [task, other], totalPages: 1, totalElements
 const button = (name: string) => screen.getByRole('button', { name });
 const change = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
 function deferred() { let resolve!: (value: unknown) => void; let reject!: (cause: unknown) => void; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
-beforeEach(() => call.mockReset());
+beforeEach(() => { call.mockReset(); summaryProps.length = 0; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it('combines completion and deadline filters and clears the deadline independently', async () => {
   call.mockResolvedValue(empty); const user = userEvent.setup(); render(<OnboardingTasks employeeId={7} />);
@@ -85,4 +88,23 @@ it('applies trimmed literal search at page zero, preserves other filters and cle
   await user.click(button('Clear task search'));await waitFor(()=>expect(call).toHaveBeenLastCalledWith('/api/v1/employees/7/onboarding-tasks?page=0&completed=false&dueBy=2026-12-01',expect.any(Object)));expect((screen.getByLabelText('Search task title or owner') as HTMLInputElement).value).toBe('');
   call.mockResolvedValue(empty);await user.selectOptions(screen.getByLabelText('Show onboarding tasks'),'');await user.click(button('Clear due-date filter'));await screen.findByText('No onboarding tasks yet.');
   change('Search task title or owner','missing');await user.click(button('Search tasks'));await screen.findByText('No tasks match these filters.');expect(screen.getByText('Task title or owner contains “missing”.')).toBeTruthy();
+});
+it('reloads deadline counts after successful task changes and refresh, but not after filters, paging or failed saves', async () => {
+  let failSave = true; call.mockImplementation(async (url, options) => {
+    if (options?.method === 'POST' && failSave) { failSave = false; throw new Error('Rejected'); }
+    return options?.method ? task : { ...populated, totalPages: 2, page: Number(new URL(String(url), 'http://localhost').searchParams.get('page')) };
+  });
+  vi.spyOn(window, 'confirm').mockReturnValue(true); const user = userEvent.setup(); render(<OnboardingTasks employeeId={7} />);
+  await screen.findByText('Prepare laptop'); expect(summaryProps[0]).toEqual({ employeeId: 7, refreshKey: 0 });
+  await user.selectOptions(screen.getByLabelText('Show onboarding tasks'), 'false'); change('Tasks due on or before', '2026-12-01');
+  change('Search task title or owner', 'IT'); await user.click(button('Search tasks')); await user.click(button('Next tasks')); await screen.findByText('Page 2 of 2');
+  expect(lastKey()).toBe(0);
+  change('Task title', 'Badge'); change('Owner label', 'Security'); await user.click(button('Add task')); await screen.findByRole('alert'); expect(lastKey()).toBe(0);
+  await user.click(button('Add task')); await screen.findByText('Task added.'); expect(lastKey()).toBe(1);
+  await user.click(button('Complete Prepare laptop')); await screen.findByText('Task updated.'); expect(lastKey()).toBe(2);
+  await user.click(button('Edit task Prepare laptop')); await user.click(button('Save task changes')); await screen.findByText('Task details updated.'); expect(lastKey()).toBe(3);
+  await user.click(button('Remove task Prepare laptop')); await screen.findByText('Task removed.'); expect(lastKey()).toBe(4);
+  call.mockRejectedValueOnce(new Error('Load failed')); await user.click(button('Next tasks'));
+  await user.click(await screen.findByRole('button', { name: 'Refresh checklist' })); await screen.findByText('Prepare laptop'); expect(lastKey()).toBe(5);
+  expect(summaryProps.every(props => props.employeeId === 7)).toBe(true);
 });

@@ -11,6 +11,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AccountProvisioningTest {
+    @Test void passesExactUnicodePasswordAndRoleToCredentialService() {
+        var accounts=mock(AccountService.class);var audit=mock(AuditTrailService.class);
+        String password="😀".repeat(18);var created=new AccountIdentity(10L,"unicode-account",AccountRole.MANAGER,0L);
+        when(accounts.provision("unicode-account",password,AccountRole.MANAGER)).thenReturn(created);
+        assertSame(created,new AccountProvisioningService(accounts,audit).provision(7L,"unicode-account",password,AccountRole.MANAGER));
+        verify(accounts).provision("unicode-account",password,AccountRole.MANAGER);
+        verify(audit).record(SecurityEvent.Action.ACCOUNT_CREATED,7L,10L);
+    }
     @Test void recordsOnlyPersistedIdsAfterSuccessfulProvisioning() {
         var accounts=mock(AccountService.class);var audit=mock(AuditTrailService.class);
         var created=new AccountIdentity(9L,"synthetic-user",AccountRole.HR,0L);

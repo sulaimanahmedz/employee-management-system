@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { api, setCsrfToken } from '../../../src/lib/api';
+import { api, apiFile, setCsrfToken } from '../../../src/lib/api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -38,4 +38,11 @@ it('sends the session CSRF token and announces unauthorized responses', async ()
   expect(listener).toHaveBeenCalledOnce();
   expect(fetcher).toHaveBeenCalledWith('/protected',expect.objectContaining({headers:expect.objectContaining({'X-CSRF-TOKEN':'synthetic-token'})}));
   window.removeEventListener('session-expired',listener); setCsrfToken(undefined);
+});
+
+it('returns file contents and reports file request failures like JSON requests', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('a,b')));
+  expect(await (await apiFile('/file')).text()).toBe('a,b');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"detail":"Too many employees"}', { status: 400 })));
+  await expect(apiFile('/file')).rejects.toThrow('Too many employees');
 });
