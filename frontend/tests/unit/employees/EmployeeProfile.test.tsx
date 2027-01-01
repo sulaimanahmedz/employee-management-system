@@ -9,6 +9,7 @@ vi.mock('../../../src/features/employees/LeaveRequests', () => ({ default: () =>
 vi.mock('../../../src/features/employees/OnboardingTasks', () => ({ default: () => null }));
 vi.mock('../../../src/features/employees/EmploymentHistory', () => ({ default: () => null }));
 vi.mock('../../../src/features/employees/EmployeeDocuments', () => ({ default: () => null }));
+vi.mock('../../../src/features/employees/EmergencyContacts', () => ({ default: () => null }));
 const employee: Employee = { id: 7, firstName: 'Synthetic', lastName: 'Profile', email: 'profile@example.com', department: 'IT', jobTitle: 'Engineer', status: 'ACTIVE' };
 const get = vi.mocked(getEmployee), update = vi.mocked(updateEmployee);
 function deferred() {

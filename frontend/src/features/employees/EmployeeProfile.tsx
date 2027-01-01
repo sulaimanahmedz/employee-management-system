@@ -3,6 +3,7 @@ import LeaveRequests from './LeaveRequests';
 import OnboardingTasks from './OnboardingTasks';
 import EmploymentHistory from './EmploymentHistory';
 import EmployeeDocuments from './EmployeeDocuments';
+import EmergencyContacts from './EmergencyContacts';
 import type { FormEvent } from 'react';
 import { getEmployee, updateEmployee } from './api';
 import type { Employee, EmployeeInput } from './types';
@@ -157,6 +158,7 @@ export default function EmployeeProfile({ employeeId, onBack, onSaved }: Props) 
         {dirty && <p className="muted">You have unsaved changes.</p>}
       </form>}
     </div>
+    {!loading && employee && !editing && <EmergencyContacts key={`EmergencyContacts-${employee.id}`} employeeId={employee.id} />}
     {!loading && employee && !editing && <LeaveRequests key={`LeaveRequests-${employee.id}`} employeeId={employee.id} />}
     {!loading && employee && !editing && <OnboardingTasks key={`OnboardingTasks-${employee.id}`} employeeId={employee.id} />}
     {!loading && employee && !editing && <EmploymentHistory key={`EmploymentHistory-${employee.id}`} employeeId={employee.id} />}

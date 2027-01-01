@@ -106,7 +106,7 @@ npm run build
 ```bash
 cd backend
 mvn verify
-java -jar target/employee-management-api-0.1.0-SNAPSHOT.jar
+java -jar target/employee-management-api-*.jar
 ```
 
 Backend test source covers the employee lifecycle, full profile updates, invalid input, duplicate-email rollback, retaining an employee's own email, missing profiles and health. GitHub Actions provides these checks through manual dispatch only. Commits and pull requests do not trigger builds; dependency downloads and application validation now run after each completed feature before merge.
@@ -482,3 +482,11 @@ The backend remains authoritative for direct clients. Focused unit and API/persi
 Change password now checks a nonblank replacement of at least 15 Unicode code points and at most 72 UTF-8 bytes before any HTTP request. Invalid drafts retain both fields for correction and explain that nothing was submitted. Accepted drafts preserve exact spaces and Unicode; server attempts still clear both secrets on success or failure. The password policy helper is shared with recovery so both flows use the same rules.
 
 The backend remains authoritative, including current-password verification, CSRF, self-only identity, admission controls, session revocation, recovery-token cancellation and atomic auditing. Tests verify invalid replacements preserve credentials, recovery and sessions, followed by a corrected Unicode change and fresh login. Unit/API/persistence, frontend integration and real-backend responsive browser results are recorded in the PR. No backend production, schema, permission or dependency change. MFA/SSO and production operational readiness remain outstanding.
+
+
+## January 1, 2027 — Emergency contacts
+HR can keep up to five emergency contacts on each employee profile: name, relationship and phone number. Open a profile and use **Emergency contacts** to add, edit or remove them. Contacts are listed in the order they were added, and each number is a link that devices with a phone app can dial. Changed drafts and removals ask for confirmation, a failed save keeps what was typed, and a failed refresh hides the old numbers rather than showing possibly outdated ones.
+
+`GET` and `POST /api/v1/employees/{employeeId}/emergency-contacts`, and `GET`, `PUT` and `DELETE .../{contactId}`, require the HR role; changes also require CSRF. Name (150 characters) and relationship (50) are required. Phone numbers need 5 to 15 digits, with an optional leading `+`, spaces, hyphens, dots and parentheses, up to 30 characters in total; they are not checked for reachability. Invalid details return 400, unknown records 404, and a sixth contact 409. Deleting an employee deletes their contacts.
+
+Managers, employees and administrators cannot see contacts, including on assigned profiles. Changes are not recorded in the security event log. Use synthetic data only.

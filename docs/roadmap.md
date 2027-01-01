@@ -496,3 +496,8 @@ The backend remains authoritative for direct clients. Focused unit and API/persi
 Change password now checks a nonblank replacement of at least 15 Unicode code points and at most 72 UTF-8 bytes before any HTTP request. Invalid drafts retain both fields for correction and explain that nothing was submitted. Accepted drafts preserve exact spaces and Unicode; server attempts still clear both secrets on success or failure. The password policy helper is shared with recovery so both flows use the same rules.
 
 The backend remains authoritative, including current-password verification, CSRF, self-only identity, admission controls, session revocation, recovery-token cancellation and atomic auditing. Tests verify invalid replacements preserve credentials, recovery and sessions, followed by a corrected Unicode change and fresh login. Unit/API/persistence, frontend integration and real-backend responsive browser results are recorded in the PR. No backend production, schema, permission or dependency change. MFA/SSO and production operational readiness remain outstanding.
+
+
+## January 1, 2027 — Emergency contacts
+- Implemented (v0.3.0): HR records up to five emergency contacts per employee profile, with validation, a concurrency-safe limit and responsive real-backend browser coverage. Validation evidence is in the feature PR.
+- Next: self-service contact maintenance for employees, and auditing of access to personal data.
