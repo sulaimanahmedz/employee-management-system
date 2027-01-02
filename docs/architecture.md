@@ -226,3 +226,11 @@ The backend remains authoritative, including current-password verification, CSRF
 The additive `emergency_contacts` table is created by the existing development schema update. Its employee foreign key cascades on deletion, and its columns need to be part of the future versioned migrations. The entity accepts domain values only. The existing HR-only `/api/v1/employees/**` rule applies; no security, dependency or existing-table change. Contacts are personal data about people who are not employees: retention, access auditing and self-service editing need their own design before production use.
 
 React's EmergencyContacts component is rendered by EmployeeProfile, uses the shared HTTP client, and owns its loading, draft, error and retry state. It aborts superseded reads and clears listed contacts when a read fails.
+
+
+## January 2, 2027 — Issued equipment
+`com.ems.equipment` is a feature module with its own controller, service, repository, entity and dto layers. EquipmentController validates requests and delegates to EquipmentService, which owns the transactions. Issue, return and removal take the same pessimistic employee-row lock as the other profile mutations, so a return cannot race a removal or a second return.
+
+One current holder per asset tag spans employees, which that lock does not cover. The additive `employee_equipment` table therefore has a unique `outstanding_tag` column holding the upper-cased tag while an item is out and null once it is returned. The service translates a violation to 409 without chaining the persistence exception, because ApiExceptionHandler would otherwise match the cause and report a duplicate email. Tags are limited to ASCII so changing case never changes their length. Future versioned migrations need the table, the unique constraint and the cascading employee foreign key.
+
+Return dates may be at most one day after the current UTC date, which is already "today" in time zones ahead of UTC. The existing HR-only `/api/v1/employees/**` rule applies; no security, dependency or existing-table change. React's Equipment component is rendered by EmployeeProfile, uses the shared HTTP client, and owns its paging, draft, error and retry state.

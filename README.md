@@ -490,3 +490,13 @@ HR can keep up to five emergency contacts on each employee profile: name, relati
 `GET` and `POST /api/v1/employees/{employeeId}/emergency-contacts`, and `GET`, `PUT` and `DELETE .../{contactId}`, require the HR role; changes also require CSRF. Name (150 characters) and relationship (50) are required. Phone numbers need 5 to 15 digits, with an optional leading `+`, spaces, hyphens, dots and parentheses, up to 30 characters in total; they are not checked for reachability. Invalid details return 400, unknown records 404, and a sixth contact 409. Deleting an employee deletes their contacts.
 
 Managers, employees and administrators cannot see contacts, including on assigned profiles. Changes are not recorded in the security event log. Use synthetic data only.
+
+
+## January 2, 2027 — Issued equipment
+HR can record company equipment issued to an employee: what it is, its asset tag and the issue date. Open a profile and use **Equipment** to issue an item, record its return or remove an entry made by mistake. The panel shows how many items are still to be returned and lists those first, followed by returned items, ten per page. A failed save keeps what was typed, and a failed refresh hides the old list.
+
+An asset tag can be out with only one employee at a time, ignoring letter case. Issuing it again is refused until its return is recorded; the earlier entry stays in that employee's list. Entries cannot be edited: to correct one, remove it and issue it again.
+
+`GET` (with `page`) and `POST /api/v1/employees/{employeeId}/equipment`, `PUT .../{equipmentId}/return` and `DELETE .../{equipmentId}` require the HR role; changes also require CSRF. The name can have 100 characters. The tag can have 50: it starts with a letter or digit and may contain letters, digits, spaces and `. _ / # -`. A return date cannot be before the issue date or in the future. Invalid details return 400, unknown records 404, and a tag that is still out or a second return 409. Deleting an employee deletes their equipment entries, including items not yet returned.
+
+Managers, employees and administrators cannot see equipment. Changes are not recorded in the security event log. Use synthetic data only.
