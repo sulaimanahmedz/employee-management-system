@@ -501,3 +501,8 @@ The backend remains authoritative, including current-password verification, CSRF
 ## January 1, 2027 — Emergency contacts
 - Implemented (v0.3.0): HR records up to five emergency contacts per employee profile, with validation, a concurrency-safe limit and responsive real-backend browser coverage. Validation evidence is in the feature PR.
 - Next: self-service contact maintenance for employees, and auditing of access to personal data.
+
+
+## January 2, 2027 — Issued equipment
+- Implemented (v0.3.0): HR issues equipment to employees and records returns, with one current holder per asset tag enforced by the database and responsive real-backend browser coverage. Validation evidence is in the feature PR.
+- Next: an organization-wide list of unreturned equipment, a warning when a leaver still has items, and auditing of equipment changes.
